@@ -1,0 +1,135 @@
+import { FactionId, FactionMeta } from './types';
+
+export const FACTIONS: Record<FactionId, FactionMeta> = {
+  PLAYER: {
+    id: 'PLAYER',
+    name: 'République Solaire',
+    shortCode: 'SOL',
+    colorHex: 0x38bdf8,
+    colorCss: '#38BDF8',
+    accentCss: '#BAE6FD',
+  },
+  AI_1: {
+    id: 'AI_1',
+    name: 'Empire Kaelen',
+    shortCode: 'KAE',
+    colorHex: 0xf43f5e,
+    colorCss: '#F43F5E',
+    accentCss: '#FECDD3',
+  },
+  AI_2: {
+    id: 'AI_2',
+    name: 'Ligue Solari',
+    shortCode: 'SLR',
+    colorHex: 0xf59e0b,
+    colorCss: '#F59E0B',
+    accentCss: '#FDE68A',
+  },
+  AI_3: {
+    id: 'AI_3',
+    name: 'Syndicat Vex',
+    shortCode: 'VEX',
+    colorHex: 0x10b981,
+    colorCss: '#10B981',
+    accentCss: '#A7F3D0',
+  },
+  AI_4: {
+    id: 'AI_4',
+    name: 'Conclave Nyx',
+    shortCode: 'NYX',
+    colorHex: 0xa855f7,
+    colorCss: '#A855F7',
+    accentCss: '#E9D5FF',
+  },
+  AI_5: {
+    id: 'AI_5',
+    name: 'Hégémonie Orion',
+    shortCode: 'ORI',
+    colorHex: 0xf97316,
+    colorCss: '#F97316',
+    accentCss: '#FED7AA',
+  },
+};
+
+export const PLANET_NAMES = [
+  'Astraea',
+  'Kaelen IV',
+  'Solari Prime',
+  'Vexis',
+  'Nyx Major',
+  'Orionis',
+];
+
+export const PLANET_SURFACE_TINTS = [
+  0x1e3a5f,
+  0x5c2432,
+  0x543c1b,
+  0x19473a,
+  0x3b2259,
+  0x522e19,
+];
+
+// Economy
+export const STARTING_COINS = 1000;
+export const STARTING_POPULATION = 1000;
+export const FACTORY_COST = 400;
+export const HANGAR_COST = 250;
+export const PLANET_SHIELD_COST = 1000;
+export const FACTORY_WORKERS = 100;
+export const HANGAR_WORKERS = 50;
+export const IDLE_INCOME_PER_SEC = 0.06;
+export const WORKER_WAGE_PER_SEC = 0.06;
+export const POPULATION_GROWTH_INTERVAL = 15.0;
+export const POPULATION_GROWTH_RATE = 0.4;
+export const STRIKE_RESUME_BUFFER = 45;
+
+// Production & Capacities
+export const FACTORY_CYCLE_DURATION = 2.8;
+export const HANGAR_CAPACITY = 100;
+export const ORBITAL_CAPACITY = 200;
+export const DESTROYER_ORBIT_COST = 10;
+export const TUP_DURATION = 4.0;
+export const HANGAR_REGEN_DURATION = 20.0; // +100% HP in 20s
+export const DESTROYER_REGEN_DURATION = 30.0; // +100% HP in 30s
+export const DEATH_STAR_CHARGE_DURATION = 30.0;
+export const DEATH_STAR_WEAKPOINT_CHANCE = 0.001; // 1 in 1000
+export const DEFAULT_N_RATIO = 3;
+export const MIN_N_RATIO = 1;
+export const MAX_N_RATIO = 50;
+
+// Combat & Movement
+export const BASE_SHIP_SPEED = 98;
+export const BASE_SHIP_ATTACK = 10;
+export const BASE_SHIP_HP = 32;
+export const STANDARD_RANGE = 76;
+export const STANDARD_FIRE_COOLDOWN = 0.75;
+
+// Destroyer Level 0 base stats (slower than standard ships)
+export const DESTROYER_BASE_SPEED = 52;
+export const DESTROYER_BASE_ATTACK = 28;
+export const DESTROYER_BASE_HP = 260;
+export const PLANET_SHIELD_MAX_HP = DESTROYER_BASE_HP * 5;
+export const DESTROYER_BASE_PROD_COOLDOWN = 4.2;
+export const DESTROYER_RANGE = 104;
+export const DESTROYER_FIRE_COOLDOWN = 0.65;
+
+// Engagement distances
+export const TRANSIT_AGGRO_RANGE = 115;
+
+// Bounties
+export const BOUNTY_CHEVRON_0 = 1;
+export const BOUNTY_CHEVRON_1 = 4;
+export const BOUNTY_CHEVRON_2 = 10;
+export const BOUNTY_CHEVRON_3 = 25;
+export const BOUNTY_DESTROYER = 100;
+export const BOUNTY_DESTROYER_FACTORY = 400;
+export const BOUNTY_DEATH_STAR = 2000;
+
+// World geometry (ORBIT_STEP = 295 leaves safe inter-orbit corridors for asteroids)
+export const STAR_RADIUS = 64;
+export const FIRST_ORBIT_RADIUS = 285;
+export const ORBIT_STEP = 295;
+export const PLANET_RADIUS = 58;
+export const ORBIT_ZONE_MIN = 78;
+export const ORBIT_ZONE_MAX = 110;
+export const DEFAULT_ASTEROID_COUNT = 15;

@@ -1,0 +1,6 @@
+{
+  "name": "Astraea — Conquête Orbitale",
+  "description": "Jeu de stratégie spatiale en temps réel : gérez les usines, hangars, économie et flottes orbitales d'un système stellaire pour conquérir toutes les planètes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
