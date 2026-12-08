@@ -101,7 +101,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               {tr.strategyTag(isMobile)}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-slate-50 text-balance">
-              Astraea
+              Space War
             </h1>
           </div>
         </div>
