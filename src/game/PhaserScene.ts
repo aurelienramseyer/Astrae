@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getTranslations } from '../i18n';
 import {
   DEATH_STAR_CHARGE_DURATION,
   FACTIONS,
@@ -81,6 +82,9 @@ export class SpaceWarScene extends Phaser.Scene {
 
     this.sim.onCameraShake = (intensity: number) => {
       this.cameras.main.shake(160, intensity);
+    };
+    this.sim.onSystemFlash = () => {
+      this.cameras.main.flash(420, 255, 245, 195);
     };
 
     // Initial camera view
@@ -787,7 +791,9 @@ export class SpaceWarScene extends Phaser.Scene {
 
         const txt = this.getBuildingLabel(bLabelIdx++);
         if (fac.onStrike) {
-          txt.setText('GRÈVE').setColor('#F59E0B');
+          txt
+            .setText(getTranslations(this.sim.language).canvasStrike)
+            .setColor('#F59E0B');
         } else if (fac.destroyerLevel >= 0) {
           const dColors = [
             '#94A3B8',
@@ -840,7 +846,11 @@ export class SpaceWarScene extends Phaser.Scene {
             this.worldGraphics.fillCircle(hx - 7 + d * 2.8, hy + 5, 1.1);
           }
           txt
-            .setText(han.onStrike ? 'GRÈVE' : `${han.ships.length}`)
+            .setText(
+              han.onStrike
+                ? getTranslations(this.sim.language).canvasStrike
+                : `${han.ships.length}`
+            )
             .setColor(han.onStrike ? '#F59E0B' : '#BAE6FD');
         } else {
           txt.setText('?').setColor('#64748B');
@@ -988,7 +998,7 @@ export class SpaceWarScene extends Phaser.Scene {
       this.worldGraphics.fillStyle(faction.colorHex, 1);
       this.worldGraphics.fillCircle(ship.x - 6, ship.y + 5, 3);
 
-      // 30s Charge progress ring or Ready glow
+      // 10s Charge progress ring or Ready glow
       if (ship.deathStarCharging) {
         const pct =
           1 -
@@ -1011,6 +1021,19 @@ export class SpaceWarScene extends Phaser.Scene {
           0.55 + 0.45 * Math.sin(tSec * 10)
         );
         this.worldGraphics.strokeCircle(ship.x, ship.y, 23);
+      }
+
+      // Integrated Death Star Hangar occupancy indicator dots (for player)
+      if (ship.ownerId === 'PLAYER' && ship.hangarShips.length > 0) {
+        const dots = Math.min(6, Math.ceil(ship.hangarShips.length / 17));
+        for (let d = 0; d < dots; d++) {
+          this.worldGraphics.fillStyle(0x38bdf8, 0.9);
+          this.worldGraphics.fillCircle(
+            ship.x - ((dots - 1) * 3.5) / 2 + d * 3.5,
+            ship.y + 12,
+            1.4
+          );
+        }
       }
 
       if (ship.hp < ship.maxHp) {

@@ -55,6 +55,7 @@ import {
   WORKER_WAGE_PER_SEC,
 } from './constants';
 import { audioFX } from './AudioFX';
+import { getStoredLanguage, getTranslations } from '../i18n';
 import {
   Asteroid,
   Comet,
@@ -68,6 +69,7 @@ import {
   GameModeState,
   GameStats,
   HudSnapshot,
+  Language,
   LaserEffect,
   ParticleBurst,
   Planet,
@@ -82,6 +84,7 @@ function uid(prefix: string): string {
 }
 
 export class SpaceWarSimulation {
+  public language: Language = getStoredLanguage();
   public mode: GameModeState = 'TITLE_MENU';
   public dragToolMode: DragToolMode = 'SELECT';
   public speedMultiplier: 1 | 2 = 1;
@@ -116,6 +119,15 @@ export class SpaceWarSimulation {
   private cometSpawnTimer = 10;
 
   public onCameraShake?: (intensity: number) => void;
+  public onSystemFlash?: () => void;
+
+  private get tr() {
+    return getTranslations(this.language);
+  }
+
+  public setLanguage(lang: Language) {
+    this.language = lang;
+  }
 
   constructor(config?: Partial<GameConfig>) {
     if (config) {
@@ -357,6 +369,8 @@ export class SpaceWarSimulation {
       factoryStoredShips: 0,
       factoryBayLevel: -1,
       factoryCycleTimer: 0,
+      hangarShips: [],
+      hangarCapacity: 0,
       deathStarCharging: false,
       deathStarChargeTimer: 0,
       deathStarReady: false,
@@ -459,6 +473,8 @@ export class SpaceWarSimulation {
       factoryStoredShips: 0,
       factoryBayLevel: isDestroyerFactory ? 0 : -1,
       factoryCycleTimer: 0,
+      hangarShips: [],
+      hangarCapacity: isDeathStar ? HANGAR_CAPACITY : 0,
       deathStarCharging: false,
       deathStarChargeTimer: 0,
       deathStarReady: false,
@@ -674,7 +690,7 @@ export class SpaceWarSimulation {
   ): { ok: boolean; reason?: string } {
     const planet = this.planets.find((p) => p.id === planetId);
     if (!planet || planet.ownerId !== 'PLAYER') {
-      return { ok: false, reason: 'Planète non contrôlée.' };
+      return { ok: false, reason: this.tr.toastNotControlled };
     }
     const cost = type === 'FACTORY' ? FACTORY_COST : HANGAR_COST;
     const reqWorkers = type === 'FACTORY' ? FACTORY_WORKERS : HANGAR_WORKERS;
@@ -683,12 +699,12 @@ export class SpaceWarSimulation {
       planet.hangars.length * HANGAR_WORKERS;
 
     if (planet.population - currentWorkers < reqWorkers) {
-      this.showToast(`Main-d'œuvre insuffisante sur ${planet.name}.`);
-      return { ok: false, reason: "Main-d'œuvre insuffisante." };
+      this.showToast(this.tr.toastInsufficientWorkforce(planet.name));
+      return { ok: false, reason: this.tr.toastInsufficientWorkforceShort };
     }
     if (!this.spendFactionCoins('PLAYER', planet, cost)) {
-      this.showToast('Trésorerie insuffisante.');
-      return { ok: false, reason: 'Trésorerie insuffisante.' };
+      this.showToast(this.tr.toastInsufficientTreasury);
+      return { ok: false, reason: this.tr.toastInsufficientTreasury };
     }
 
     if (type === 'FACTORY') {
@@ -717,8 +733,8 @@ export class SpaceWarSimulation {
     audioFX.playBuild();
     this.showToast(
       type === 'FACTORY'
-        ? `Nouvelle usine construite sur ${planet.name}.`
-        : `Nouveau hangar construit sur ${planet.name}.`
+        ? this.tr.toastFactoryBuilt(planet.name)
+        : this.tr.toastHangarBuilt(planet.name)
     );
     return { ok: true };
   }
@@ -737,7 +753,7 @@ export class SpaceWarSimulation {
       this.addFactionCoins('PLAYER', refund);
       this.recomputeBuildingPositions(planet);
       audioFX.playSell();
-      this.showToast(`Usine vendue sur ${planet.name} (+${refund} pièces).`);
+      this.showToast(this.tr.toastFactorySold(planet.name, refund));
       return { ok: true };
     } else {
       if (planet.hangars.length === 0) return { ok: false };
@@ -763,7 +779,7 @@ export class SpaceWarSimulation {
       this.addFactionCoins('PLAYER', refund);
       this.recomputeBuildingPositions(planet);
       audioFX.playSell();
-      this.showToast(`Hangar vendu sur ${planet.name} (+${refund} pièces).`);
+      this.showToast(this.tr.toastHangarSold(planet.name, refund));
       return { ok: true };
     }
   }
@@ -773,11 +789,11 @@ export class SpaceWarSimulation {
     if (!planet || planet.ownerId !== 'PLAYER') return { ok: false };
 
     if (planet.hasShield && planet.shieldHp >= planet.maxShieldHp) {
-      this.showToast(`Bouclier déjà à 100% sur ${planet.name}.`);
+      this.showToast(this.tr.toastShieldAlreadyFull(planet.name));
       return { ok: false };
     }
     if (!this.spendFactionCoins('PLAYER', planet, PLANET_SHIELD_COST)) {
-      this.showToast('Trésorerie insuffisante (1000 pièces requises).');
+      this.showToast(this.tr.toastInsufficientTreasuryCoins(PLANET_SHIELD_COST));
       return { ok: false };
     }
 
@@ -785,8 +801,22 @@ export class SpaceWarSimulation {
     planet.maxShieldHp = PLANET_SHIELD_MAX_HP;
     planet.shieldHp = PLANET_SHIELD_MAX_HP;
     audioFX.playBuild();
-    this.showToast(`Bouclier planétaire activé sur ${planet.name} !`);
+    this.showToast(this.tr.toastShieldActivated(planet.name));
     return { ok: true };
+  }
+
+  private isShipInFriendlyOrbit(ship: Ship): boolean {
+    if (ship.location === 'ORBIT' && ship.planetId) {
+      const orbP = this.planets.find((p) => p.id === ship.planetId);
+      if (orbP && orbP.ownerId === ship.ownerId) return true;
+    }
+    for (const p of this.planets) {
+      if (p.ownerId !== ship.ownerId) continue;
+      if (Math.hypot(ship.x - p.x, ship.y - p.y) <= p.orbitZoneRadius + 10) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public triggerDeathStarCharge(shipId: string): boolean {
@@ -794,15 +824,17 @@ export class SpaceWarSimulation {
     if (!ship || ship.ownerId !== 'PLAYER' || !ship.isDeathStar) return false;
 
     if (ship.deathStarReady) {
-      this.showToast(
-        'Étoile de la mort déjà chargée ! Envoyez-la près d’une planète ennemie.'
-      );
+      this.showToast(this.tr.toastDeathStarAlreadyReady);
       return false;
     }
     if (ship.deathStarCharging) {
       this.showToast(
-        `Charge en cours : ${Math.ceil(ship.deathStarChargeTimer)}s restantes.`
+        this.tr.toastDeathStarChargingLeft(Math.ceil(ship.deathStarChargeTimer))
       );
+      return false;
+    }
+    if (this.isShipInFriendlyOrbit(ship)) {
+      this.showToast(this.tr.toastDeathStarNeedOutsideOrbit);
       return false;
     }
 
@@ -810,8 +842,55 @@ export class SpaceWarSimulation {
     ship.deathStarChargeTimer = DEATH_STAR_CHARGE_DURATION;
     ship.deathStarReady = false;
     audioFX.playOrder();
-    this.showToast('Charge de l’Étoile de la mort déclenchée (30s) !');
+    this.showToast(this.tr.toastDeathStarChargeStarted);
     return true;
+  }
+
+  public deployDeathStarHangar(shipId: string): number {
+    const ds = this.spaceShips.find((s) => s.id === shipId);
+    if (!ds || ds.ownerId !== 'PLAYER' || !ds.isDeathStar) return 0;
+    if (ds.hangarShips.length === 0) {
+      this.showToast(this.tr.toastDeathStarHangarEmpty);
+      return 0;
+    }
+
+    const hostPlanet =
+      ds.location === 'ORBIT' && ds.planetId
+        ? this.planets.find((p) => p.id === ds.planetId)
+        : undefined;
+    let deployed = 0;
+    while (ds.hangarShips.length > 0) {
+      const child = ds.hangarShips[0];
+      if (hostPlanet) {
+        if (this.getOrbitalUsed(hostPlanet.id) + 1 <= ORBITAL_CAPACITY) {
+          ds.hangarShips.shift();
+          this.placeShipInOrbit(child, hostPlanet);
+          deployed++;
+        } else {
+          break;
+        }
+      } else {
+        ds.hangarShips.shift();
+        const ang = Math.random() * Math.PI * 2;
+        child.location = 'TRANSIT';
+        child.planetId = null;
+        child.hangarId = null;
+        child.targetPlanetId = ds.targetPlanetId;
+        child.targetShipId = ds.targetShipId;
+        child.x = ds.x + Math.cos(ang) * 22;
+        child.y = ds.y + Math.sin(ang) * 22;
+        child.angle = ds.angle;
+        this.spaceShips.push(child);
+        deployed++;
+      }
+    }
+    if (deployed > 0) {
+      audioFX.playDeploy();
+      this.showToast(this.tr.toastDeathStarHangarDeployed(deployed));
+    } else if (hostPlanet) {
+      this.showToast(this.tr.toastOrbitFull(hostPlanet.name));
+    }
+    return deployed;
   }
 
   public deployHangarToOrbit(planetId: string, hangarId: string): number {
@@ -821,19 +900,17 @@ export class SpaceWarSimulation {
     if (!hangar) return 0;
 
     if (hangar.onStrike) {
-      this.showToast(
-        `Grève sur ${planet.name} : impossible de déployer vers l'orbite !`
-      );
+      this.showToast(this.tr.toastStrikeOnPlanet(planet.name));
       return 0;
     }
     if (hangar.ships.length === 0) {
-      this.showToast('Ce hangar est vide.');
+      this.showToast(this.tr.toastHangarEmpty);
       return 0;
     }
 
     const freeOrbit = ORBITAL_CAPACITY - this.getOrbitalUsed(planet.id);
     if (freeOrbit <= 0) {
-      this.showToast(`Espace orbital de ${planet.name} saturé (200/200).`);
+      this.showToast(this.tr.toastOrbitFull(planet.name));
       return 0;
     }
 
@@ -851,7 +928,7 @@ export class SpaceWarSimulation {
       );
     }
     audioFX.playDeploy();
-    this.showToast(`${deployCount} vaisseaux déployés en orbite !`);
+    this.showToast(this.tr.toastHangarDeployed(deployCount));
     return deployCount;
   }
 
@@ -872,9 +949,9 @@ export class SpaceWarSimulation {
     }
     if (total > 0) {
       audioFX.playDeploy();
-      this.showToast(`${total} vaisseaux déployés vers l'orbite !`);
+      this.showToast(this.tr.toastHangarDeployed(total));
     } else if (planet.hangars.some((h) => h.onStrike)) {
-      this.showToast(`Grève en cours sur ${planet.name}.`);
+      this.showToast(this.tr.toastStrikeOnPlanet(planet.name));
     }
     return total;
   }
@@ -930,16 +1007,14 @@ export class SpaceWarSimulation {
     if (sent > 0) {
       audioFX.playOrder();
       if (target.ownerId === 'PLAYER') {
-        this.showToast(`${sent} vaisseaux en route vers ${target.name}.`);
+        this.showToast(this.tr.toastShipsEnRoute(sent, target.name));
       } else {
-        this.showToast(`Assaut lancé sur ${target.name} (${sent} vaisseaux) !`);
+        this.showToast(this.tr.toastAssaultLaunched(target.name, sent));
       }
       this.selectedShipIds.clear();
       return true;
     } else if (immobileSkipped > 0) {
-      this.showToast(
-        'Les usines à destroyer restent en orbite et ne peuvent pas se déplacer.'
-      );
+      this.showToast(this.tr.toastFactoriesImmobile);
     }
     return false;
   }
@@ -967,13 +1042,11 @@ export class SpaceWarSimulation {
     }
     if (sent > 0) {
       audioFX.playOrder();
-      this.showToast(`Interception lancée (${sent} vaisseaux) !`);
+      this.showToast(this.tr.toastInterceptionLaunched(sent));
       this.selectedShipIds.clear();
       return true;
     } else if (immobileSkipped > 0) {
-      this.showToast(
-        'Les usines à destroyer restent en orbite et ne peuvent pas se déplacer.'
-      );
+      this.showToast(this.tr.toastFactoriesImmobile);
     }
     return false;
   }
@@ -1034,7 +1107,7 @@ export class SpaceWarSimulation {
             this.floatingLabels.push({
               x: planet.x,
               y: planet.y - planet.radius - 10,
-              text: `+${growth} hab`,
+              text: this.tr.toastPopGrowthLabel(growth),
               colorCss: '#34D399',
               ttl: 1.4,
               maxTtl: 1.4,
@@ -1111,7 +1184,7 @@ export class SpaceWarSimulation {
             for (const h of p.hangars) h.onStrike = true;
             p.strikeRecoveryTimer = 0;
             if (factionId === 'PLAYER') {
-              this.showToast(`Trésorerie à sec : grève sur ${p.name} !`);
+              this.showToast(this.tr.toastTreasuryEmptyStrike(p.name));
             }
           }
         }
@@ -1157,7 +1230,7 @@ export class SpaceWarSimulation {
             this.sendToOrbitOrOverflowAttack(d, planet);
             fac.destroyerLevel = -1;
             if (planet.ownerId === 'PLAYER') {
-              this.showToast(`Étoile de la mort déployée sur ${planet.name} !`);
+              this.showToast(this.tr.toastDeathStarDeployed(planet.name));
             }
           } else {
             // 50% launch to orbit at current level, 50% upgrade
@@ -1166,9 +1239,7 @@ export class SpaceWarSimulation {
               this.sendToOrbitOrOverflowAttack(d, planet);
               fac.destroyerLevel = -1;
               if (planet.ownerId === 'PLAYER' && dLvl === 7) {
-                this.showToast(
-                  `Usine à destroyer déployée en orbite de ${planet.name} !`
-                );
+                this.showToast(this.tr.toastDestroyerFactoryDeployed(planet.name));
               }
             } else {
               fac.destroyerLevel = (dLvl + 1) as DestroyerLevel;
@@ -1275,23 +1346,35 @@ export class SpaceWarSimulation {
   }
 
   private updateHangars(dt: number) {
+    const stepHangarShip = (ship: Ship) => {
+      // Hangar HP regeneration: +100% maxHp in 20s
+      if (ship.hp < ship.maxHp) {
+        ship.hp = Math.min(
+          ship.maxHp,
+          ship.hp + (ship.maxHp / HANGAR_REGEN_DURATION) * dt
+        );
+      }
+
+      ship.hangarTime += dt;
+      while (ship.hangarTime >= ship.nextUpgradeAt) {
+        ship.nextUpgradeAt += TUP_DURATION;
+        this.applyRandomUpgradeToShip(ship);
+      }
+    };
+
     for (const planet of this.planets) {
       for (const hangar of planet.hangars) {
         for (const ship of hangar.ships) {
-          // Hangar HP regeneration: +100% maxHp in 20s
-          if (ship.hp < ship.maxHp) {
-            ship.hp = Math.min(
-              ship.maxHp,
-              ship.hp + (ship.maxHp / HANGAR_REGEN_DURATION) * dt
-            );
-          }
-
-          ship.hangarTime += dt;
-          while (ship.hangarTime >= ship.nextUpgradeAt) {
-            ship.nextUpgradeAt += TUP_DURATION;
-            this.applyRandomUpgradeToShip(ship);
-          }
+          stepHangarShip(ship);
         }
+      }
+    }
+
+    // Death Stars also have a built-in 100-ship hangar that heals & upgrades ships identically
+    for (const ds of this.spaceShips) {
+      if (!ds.isDeathStar || ds.hangarShips.length === 0) continue;
+      for (const ship of ds.hangarShips) {
+        stepHangarShip(ship);
       }
     }
   }
@@ -1299,6 +1382,35 @@ export class SpaceWarSimulation {
   private updateDestroyerRegenAndProduction(dt: number) {
     const planetMap = new Map(this.planets.map((p) => [p.id, p]));
     const spawned: { ship: Ship; planet?: Planet; copyFrom?: Ship }[] = [];
+
+    const storeOrLaunchFromDeathStar = (ds: Ship, count: number) => {
+      const hostPlanet =
+        ds.location === 'ORBIT' && ds.planetId
+          ? planetMap.get(ds.planetId)
+          : undefined;
+      const nRatio = hostPlanet ? hostPlanet.nRatio : DEFAULT_N_RATIO;
+      for (let k = 0; k < count; k++) {
+        const child = this.createStandardShip(ds.ownerId);
+        // Use productionTimer as lightweight per-Death-Star 1/N dispatch counter
+        ds.productionTimer += 1;
+        if (ds.productionTimer >= nRatio) {
+          ds.productionTimer = 0;
+          if (hostPlanet) spawned.push({ ship: child, planet: hostPlanet });
+          else spawned.push({ ship: child, copyFrom: ds });
+        } else if (ds.hangarShips.length < ds.hangarCapacity) {
+          child.location = 'HANGAR';
+          child.planetId = ds.planetId;
+          child.hangarId = ds.id;
+          child.hangarTime = 0;
+          child.nextUpgradeAt = TUP_DURATION;
+          child.lastUpgradeStat = null;
+          ds.hangarShips.push(child);
+        } else {
+          if (hostPlanet) spawned.push({ ship: child, planet: hostPlanet });
+          else spawned.push({ ship: child, copyFrom: ds });
+        }
+      }
+    };
 
     for (const ship of this.spaceShips) {
       if (!ship.isDestroyer) continue;
@@ -1311,7 +1423,7 @@ export class SpaceWarSimulation {
         );
       }
 
-      // Lv 7 (Usine à destroyer): produces destroyers starting at Lv 0 (32-ship equivalent)
+      // Lv 7 (Usine à destroyer): produces destroyers starting at Lv 0, capped at Lv 6
       if (ship.isDestroyerFactory) {
         ship.factoryCycleTimer += dt;
         while (ship.factoryCycleTimer >= FACTORY_CYCLE_DURATION) {
@@ -1319,14 +1431,9 @@ export class SpaceWarSimulation {
           const bay = ship.factoryBayLevel;
           if (bay === -1) {
             ship.factoryBayLevel = 0;
-          } else if (bay === 8) {
-            const child = this.createDestroyer(ship.ownerId, 8);
-            const p = ship.planetId ? planetMap.get(ship.planetId) : undefined;
-            if (p) spawned.push({ ship: child, planet: p });
-            else spawned.push({ ship: child, copyFrom: ship });
-            ship.factoryBayLevel = 0;
-          } else if (Math.random() < 0.5) {
-            const child = this.createDestroyer(ship.ownerId, bay);
+          } else if (bay >= 6 || Math.random() < 0.5) {
+            const levelToSpawn = Math.min(6, bay) as DestroyerLevel;
+            const child = this.createDestroyer(ship.ownerId, levelToSpawn);
             const p = ship.planetId ? planetMap.get(ship.planetId) : undefined;
             if (p) spawned.push({ ship: child, planet: p });
             else spawned.push({ ship: child, copyFrom: ship });
@@ -1338,23 +1445,14 @@ export class SpaceWarSimulation {
         continue;
       }
 
-      // Lv 8 (Étoile de la mort): full standard factory process
+      // Lv 8 (Étoile de la mort): 2x standard factory process + built-in 100-ship hangar
       if (ship.isDeathStar) {
-        ship.factoryCycleTimer += dt;
+        ship.factoryCycleTimer += dt * 2;
         while (ship.factoryCycleTimer >= FACTORY_CYCLE_DURATION) {
           ship.factoryCycleTimer -= FACTORY_CYCLE_DURATION;
           const bay = ship.factoryBayLevel;
           if (bay !== -1) {
-            if (bay === 8) {
-              const child = this.createDestroyer(ship.ownerId, 8);
-              const p =
-                ship.location === 'ORBIT' && ship.planetId
-                  ? planetMap.get(ship.planetId)
-                  : undefined;
-              if (p) spawned.push({ ship: child, planet: p });
-              else spawned.push({ ship: child, copyFrom: ship });
-              ship.factoryBayLevel = -1;
-            } else if (Math.random() < 0.5) {
+            if (bay === 8 || Math.random() < 0.5) {
               const child = this.createDestroyer(ship.ownerId, bay);
               const p =
                 ship.location === 'ORBIT' && ship.planetId
@@ -1370,15 +1468,7 @@ export class SpaceWarSimulation {
             ship.factoryStoredShips = 1;
           } else if (ship.factoryStoredShips >= 32) {
             if (Math.random() < 0.5) {
-              for (let k = 0; k < ship.factoryStoredShips; k++) {
-                const child = this.createStandardShip(ship.ownerId);
-                const p =
-                  ship.location === 'ORBIT' && ship.planetId
-                    ? planetMap.get(ship.planetId)
-                    : undefined;
-                if (p) spawned.push({ ship: child, planet: p });
-                else spawned.push({ ship: child, copyFrom: ship });
-              }
+              storeOrLaunchFromDeathStar(ship, ship.factoryStoredShips);
               ship.factoryStoredShips = 0;
             } else {
               ship.factoryStoredShips = 0;
@@ -1386,15 +1476,7 @@ export class SpaceWarSimulation {
             }
           } else {
             if (Math.random() < 0.5) {
-              for (let k = 0; k < ship.factoryStoredShips; k++) {
-                const child = this.createStandardShip(ship.ownerId);
-                const p =
-                  ship.location === 'ORBIT' && ship.planetId
-                    ? planetMap.get(ship.planetId)
-                    : undefined;
-                if (p) spawned.push({ ship: child, planet: p });
-                else spawned.push({ ship: child, copyFrom: ship });
-              }
+              storeOrLaunchFromDeathStar(ship, ship.factoryStoredShips);
               ship.factoryStoredShips = 0;
             } else {
               ship.factoryStoredShips = Math.min(32, ship.factoryStoredShips * 2);
@@ -1428,6 +1510,7 @@ export class SpaceWarSimulation {
         item.ship.location = 'TRANSIT';
         item.ship.planetId = null;
         item.ship.targetPlanetId = parent.targetPlanetId;
+        item.ship.targetShipId = parent.targetShipId;
         item.ship.x = parent.x + (Math.random() - 0.5) * 20;
         item.ship.y = parent.y + (Math.random() - 0.5) * 20;
         item.ship.angle = parent.angle;
@@ -1440,6 +1523,46 @@ export class SpaceWarSimulation {
     for (const ship of [...this.spaceShips]) {
       if (!ship.isDeathStar) continue;
 
+      // AI Death Stars begin their 10s charge once outside friendly orbit
+      if (
+        ship.ownerId !== 'PLAYER' &&
+        ship.location === 'TRANSIT' &&
+        ship.targetPlanetId &&
+        !ship.deathStarCharging &&
+        !ship.deathStarReady &&
+        !this.isShipInFriendlyOrbit(ship)
+      ) {
+        ship.deathStarCharging = true;
+        ship.deathStarChargeTimer = DEATH_STAR_CHARGE_DURATION;
+      }
+
+      // AI Death Stars also deploy veteran ships from their built-in hangar when attacking
+      if (
+        ship.ownerId !== 'PLAYER' &&
+        ship.location === 'TRANSIT' &&
+        ship.hangarShips.length > 0 &&
+        !this.isShipInFriendlyOrbit(ship)
+      ) {
+        const remaining: Ship[] = [];
+        for (const hs of ship.hangarShips) {
+          if (hs.hangarTime >= TUP_DURATION) {
+            const ang = Math.random() * Math.PI * 2;
+            hs.location = 'TRANSIT';
+            hs.planetId = null;
+            hs.hangarId = null;
+            hs.targetPlanetId = ship.targetPlanetId;
+            hs.targetShipId = ship.targetShipId;
+            hs.x = ship.x + Math.cos(ang) * 22;
+            hs.y = ship.y + Math.sin(ang) * 22;
+            hs.angle = ship.angle;
+            this.spaceShips.push(hs);
+          } else {
+            remaining.push(hs);
+          }
+        }
+        ship.hangarShips = remaining;
+      }
+
       if (ship.deathStarCharging) {
         ship.deathStarChargeTimer -= dt;
         if (ship.deathStarChargeTimer <= 0) {
@@ -1447,15 +1570,12 @@ export class SpaceWarSimulation {
           ship.deathStarChargeTimer = 0;
           ship.deathStarReady = true;
           if (ship.ownerId === 'PLAYER') {
-            this.showToast(
-              'Étoile de la mort chargée ! À portée d’une planète ennemie, elle fera feu.'
-            );
+            this.showToast(this.tr.toastDeathStarCharged);
           }
         }
       }
 
       if (ship.deathStarReady) {
-        // Prefer targetPlanetId if it's an enemy planet within range, otherwise any enemy planet in range
         let target: Planet | null = null;
         if (ship.targetPlanetId) {
           const tp = this.planets.find(
@@ -1494,8 +1614,12 @@ export class SpaceWarSimulation {
     deathStar.deathStarChargeTimer = 0;
 
     const oldOwner = targetPlanet.ownerId;
+    const systemRadius =
+      FIRST_ORBIT_RADIUS +
+      Math.max(1, this.planets.length) * ORBIT_STEP +
+      320;
 
-    // Massive beam + explosion FX
+    // Massive beam + system-wide light flash + shockwaves
     this.lasers.push({
       x1: deathStar.x,
       y1: deathStar.y,
@@ -1510,7 +1634,16 @@ export class SpaceWarSimulation {
       {
         x: targetPlanet.x,
         y: targetPlanet.y,
-        maxRadius: targetPlanet.orbitZoneRadius + 55,
+        maxRadius: systemRadius,
+        color: 0xfef9c3,
+        ttl: 0.75,
+        maxTtl: 0.75,
+        lineWidth: 5,
+      },
+      {
+        x: targetPlanet.x,
+        y: targetPlanet.y,
+        maxRadius: targetPlanet.orbitZoneRadius + 65,
         color: 0xfacc15,
         ttl: 0.9,
         maxTtl: 0.9,
@@ -1519,20 +1652,97 @@ export class SpaceWarSimulation {
       {
         x: targetPlanet.x,
         y: targetPlanet.y,
-        maxRadius: targetPlanet.radius * 1.8,
+        maxRadius: targetPlanet.radius * 1.9,
         color: 0xf97316,
         ttl: 0.65,
         maxTtl: 0.65,
         lineWidth: 3,
       }
     );
-    this.spawnParticles(targetPlanet.x, targetPlanet.y, 0xfacc15, 44);
-    this.spawnParticles(targetPlanet.x, targetPlanet.y, 0xf97316, 26);
+    this.spawnParticles(targetPlanet.x, targetPlanet.y, 0xfacc15, 48);
+    this.spawnParticles(targetPlanet.x, targetPlanet.y, 0xf97316, 28);
     audioFX.playDeathStarShot();
-    this.onCameraShake?.(0.018);
+    this.onCameraShake?.(0.02);
+    this.onSystemFlash?.();
 
     // Remove the planet (buildings, workers, hangar ships, coins on planet are destroyed)
     this.planets = this.planets.filter((p) => p.id !== targetPlanet.id);
+
+    // Planet shatters into comets and asteroids (NONE flying toward the Death Star!)
+    const angleToDS = Math.atan2(
+      deathStar.y - targetPlanet.y,
+      deathStar.x - targetPlanet.x
+    );
+    const angleDiff = (a: number, b: number) =>
+      Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const pickSafeAngle = () => {
+      let ang = Math.random() * Math.PI * 2;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if (angleDiff(ang, angleToDS) >= 0.85) return ang;
+        ang = Math.random() * Math.PI * 2;
+      }
+      return angleToDS + Math.PI;
+    };
+
+    // Spawn 2 outward comets strictly away from the Death Star
+    for (let c = 0; c < 2; c++) {
+      const ang = pickSafeAngle();
+      const dirX = Math.cos(ang);
+      const dirY = Math.sin(ang);
+      const speed = 200 + Math.random() * 55;
+      this.comets.push({
+        id: uid('comet'),
+        x: targetPlanet.x + dirX * (targetPlanet.radius + 16),
+        y: targetPlanet.y + dirY * (targetPlanet.radius + 16),
+        vx: dirX * speed,
+        vy: dirY * speed,
+        dirX,
+        dirY,
+        initialSpeed: speed,
+        currentSpeed: speed,
+        radius: 11,
+        hitUnitIds: new Set([deathStar.id]),
+      });
+    }
+
+    // Spawn 4 debris asteroids along the shattered planet's former orbit (safe from surviving planets & DS)
+    const dsDistFromStar = Math.hypot(deathStar.x, deathStar.y);
+    const dsStarAngle = Math.atan2(deathStar.y, deathStar.x);
+    for (let a = 0; a < 4; a++) {
+      const astRadius = 8 + Math.random() * 4;
+      const candidateOrbit =
+        targetPlanet.orbitRadius + (Math.random() - 0.5) * 48;
+      const safeFromPlanets = this.planets.every(
+        (p) => Math.abs(p.orbitRadius - candidateOrbit) > ORBIT_ZONE_MAX + astRadius + 14
+      );
+      const orbitRadius = safeFromPlanets
+        ? candidateOrbit
+        : targetPlanet.orbitRadius;
+      let orbitAngle =
+        targetPlanet.orbitAngle + (a - 1.5) * 0.28 + (Math.random() - 0.5) * 0.1;
+      if (
+        Math.abs(dsDistFromStar - orbitRadius) < 42 &&
+        angleDiff(orbitAngle, dsStarAngle) < 0.35
+      ) {
+        orbitAngle += 0.65;
+      }
+      const orbitAngularSpeed =
+        0.045 / Math.pow(orbitRadius / FIRST_ORBIT_RADIUS, 1.15);
+      const vertices: number[] = [];
+      for (let v = 0; v < 7; v++) {
+        vertices.push(0.72 + Math.random() * 0.44);
+      }
+      this.asteroids.push({
+        id: uid('ast'),
+        orbitRadius,
+        orbitAngle,
+        orbitAngularSpeed,
+        x: Math.cos(orbitAngle) * orbitRadius,
+        y: Math.sin(orbitAngle) * orbitRadius,
+        radius: astRadius,
+        vertices,
+      });
+    }
 
     // Orbital ships around the destroyed planet remain alive!
     for (const s of this.spaceShips) {
@@ -1573,15 +1783,12 @@ export class SpaceWarSimulation {
     this.floatingLabels.push({
       x: targetPlanet.x,
       y: targetPlanet.y - 20,
-      text: `${targetPlanet.name} DÉTRUITE !`,
+      text: this.tr.toastPlanetDestroyedLabel(targetPlanet.name),
       colorCss: '#FACC15',
       ttl: 2.4,
       maxTtl: 2.4,
     });
-    this.showToast(
-      `${targetPlanet.name} a été pulvérisée par l'Étoile de la mort !`,
-      3.5
-    );
+    this.showToast(this.tr.toastPlanetDestroyed(targetPlanet.name), 3.5);
   }
 
   private updateShipsMovementAndCombat(dt: number) {
@@ -1764,7 +1971,7 @@ export class SpaceWarSimulation {
                         audioFX.playExplosion(true);
                         if (targetPlanet.ownerId === 'PLAYER') {
                           this.showToast(
-                            `Bouclier planétaire de ${targetPlanet.name} détruit !`
+                            this.tr.toastPlanetShieldBroken(targetPlanet.name)
                           );
                         }
                       }
@@ -2027,13 +2234,13 @@ export class SpaceWarSimulation {
     this.floatingLabels.push({
       x: deathStar.x,
       y: deathStar.y - 22,
-      text: 'POINT FAIBLE ★!',
+      text: this.tr.toastWeakPointLabel,
       colorCss: '#FDE047',
       ttl: 2.2,
       maxTtl: 2.2,
     });
     this.showToast(
-      `${FACTIONS[attacker.ownerId].name} a détruit une Étoile de la mort par son point faible !`,
+      this.tr.toastWeakPointToast(this.tr.factions[attacker.ownerId]),
       3.5
     );
   }
@@ -2250,9 +2457,7 @@ export class SpaceWarSimulation {
         planet.hasShield = false;
       }
       if (planet.ownerId === 'PLAYER') {
-        this.showToast(
-          `Le bouclier de ${planet.name} a éliminé une comète (-50 % bouclier) !`
-        );
+        this.showToast(this.tr.toastCometBlockedByShield(planet.name));
       }
       return;
     }
@@ -2278,20 +2483,15 @@ export class SpaceWarSimulation {
       planet.population = Math.max(0, planet.population - FACTORY_WORKERS);
       this.recomputeBuildingPositions(planet);
       if (planet.ownerId === 'PLAYER') {
-        this.showToast(
-          `Impact de comète sur ${planet.name} : 1 usine et 100 ouvriers perdus !`
-        );
+        this.showToast(this.tr.toastCometDestroyedBuilding(planet.name, true));
       }
     } else {
       const hIdx = pick - planet.factories.length;
-      const [destroyedHangar] = planet.hangars.splice(hIdx, 1);
-      const lostShips = destroyedHangar ? destroyedHangar.ships.length : 0;
+      planet.hangars.splice(hIdx, 1);
       planet.population = Math.max(0, planet.population - HANGAR_WORKERS);
       this.recomputeBuildingPositions(planet);
       if (planet.ownerId === 'PLAYER') {
-        this.showToast(
-          `Impact de comète sur ${planet.name} : 1 hangar (${lostShips} vaisseaux) et 50 ouvriers perdus !`
-        );
+        this.showToast(this.tr.toastCometDestroyedBuilding(planet.name, false));
       }
     }
   }
@@ -2332,27 +2532,29 @@ export class SpaceWarSimulation {
       ).length;
       if (allPlanetsPlayer && remainingEnemies > 0) {
         this.showToast(
-          `Toutes les planètes sont conquises ! Éliminez les ${remainingEnemies} vaisseau(x) adverse(s) restant(s).`,
+          this.tr.toastPlanetCapturedAllEnemiesLeft(remainingEnemies),
           4.0
         );
       } else {
-        this.showToast(`${planet.name} conquise ! (+${transferredCoins} pièces)`);
+        this.showToast(
+          this.tr.toastPlanetCaptured(planet.name, transferredCoins)
+        );
       }
       this.floatingLabels.push({
         x: planet.x,
         y: planet.y - planet.radius - 20,
-        text: `${planet.name} conquise !`,
+        text: this.tr.toastPlanetCapturedLabel(planet.name),
         colorCss: '#38BDF8',
         ttl: 1.8,
         maxTtl: 1.8,
       });
     } else if (oldOwner === 'PLAYER') {
       audioFX.playCapture(false);
-      this.showToast(`Alerte : ${planet.name} perdue !`);
+      this.showToast(this.tr.toastPlanetLost(planet.name));
       this.floatingLabels.push({
         x: planet.x,
         y: planet.y - planet.radius - 20,
-        text: `${planet.name} perdue`,
+        text: this.tr.toastPlanetLostLabel(planet.name),
         colorCss: '#F43F5E',
         ttl: 1.8,
         maxTtl: 1.8,
@@ -2535,10 +2737,7 @@ export class SpaceWarSimulation {
             s.location = 'TRANSIT';
             s.planetId = null;
             s.targetPlanetId = bestTarget.id;
-            if (s.isDeathStar && !s.deathStarCharging && !s.deathStarReady) {
-              s.deathStarCharging = true;
-              s.deathStarChargeTimer = DEATH_STAR_CHARGE_DURATION;
-            }
+            s.targetShipId = null;
           }
         }
       }
@@ -2655,7 +2854,7 @@ export class SpaceWarSimulation {
         id: p.id,
         name: p.name,
         ownerId: p.ownerId,
-        ownerName: faction.name,
+        ownerName: this.tr.factions[p.ownerId],
         ownerColorCss: faction.colorCss,
         isPlayer,
         coins: Math.floor(p.coins),
@@ -2700,6 +2899,7 @@ export class SpaceWarSimulation {
     let deathStarCharging = false;
     let deathStarReady = false;
     let deathStarRemainingSec = 0;
+    let deathStarHangarCount = 0;
 
     for (const s of this.spaceShips) {
       if (this.selectedShipIds.has(s.id)) {
@@ -2707,6 +2907,7 @@ export class SpaceWarSimulation {
         if (s.isDestroyer) selDestroyers++;
         if (s.isDeathStar) {
           deathStarIds.push(s.id);
+          deathStarHangarCount += s.hangarShips.length;
           if (s.deathStarCharging) {
             deathStarCharging = true;
             deathStarRemainingSec = Math.max(
@@ -2726,6 +2927,7 @@ export class SpaceWarSimulation {
     ).length;
 
     return {
+      language: this.language,
       mode: this.mode,
       dragToolMode: this.dragToolMode,
       speedMultiplier: this.speedMultiplier,
@@ -2745,6 +2947,7 @@ export class SpaceWarSimulation {
         deathStarCharging,
         deathStarReady,
         deathStarRemainingSec,
+        deathStarHangarCount,
         avgAttackPct: selCount > 0 ? Math.round(totalAtkPct / selCount) : 0,
         totalChevrons,
       },

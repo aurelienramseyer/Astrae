@@ -9,7 +9,8 @@ import {
   MIN_N_RATIO,
   PLANET_SHIELD_COST,
 } from '../game/constants';
-import { PlanetHudSummary } from '../game/types';
+import { Language, PlanetHudSummary } from '../game/types';
+import { getTranslations } from '../i18n';
 
 function formatCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -21,6 +22,7 @@ interface PlanetInspectorProps {
   planet: PlanetHudSummary;
   playerCoins: number;
   isMobile: boolean;
+  language: Language;
   onPrevPlanet?: () => void;
   onNextPlanet?: () => void;
   onSetN: (planetId: string, n: number) => void;
@@ -37,6 +39,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   planet,
   playerCoins,
   isMobile,
+  language,
   onPrevPlanet,
   onNextPlanet,
   onSetN,
@@ -49,6 +52,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   onFocusPlanet,
 }) => {
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const tr = getTranslations(language);
 
   const idlePop = Math.max(0, planet.population - planet.workersUsed);
   const canAffordFactory =
@@ -75,7 +79,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 type="button"
                 onClick={onPrevPlanet}
                 className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-800/80 text-slate-300 active:bg-slate-700 shrink-0 cursor-pointer"
-                aria-label="Planète précédente"
+                aria-label={tr.prevPlanet}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -94,17 +98,17 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   <span>{planet.name}</span>
                   {planet.underAttack && (
                     <span className="text-[10px] text-rose-400 font-semibold">
-                      Attaquée
+                      {tr.underAttack}
                     </span>
                   )}
                   {planet.isPlayer && planet.anyOnStrike && (
                     <span className="text-[10px] text-amber-400 font-semibold">
-                      Grève
+                      {tr.strikeShort}
                     </span>
                   )}
                 </div>
                 <div className="font-mono-tabular text-[11px] text-slate-400">
-                  Orbite {planet.orbitalUsed}/{planet.orbitalCapacity}
+                  {tr.orbitLabel} {planet.orbitalUsed}/{planet.orbitalCapacity}
                   {planet.isPlayer ? ` · N=${planet.nRatio}` : ''}
                 </div>
               </div>
@@ -114,7 +118,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 type="button"
                 onClick={onNextPlanet}
                 className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-800/80 text-slate-300 active:bg-slate-700 shrink-0 cursor-pointer"
-                aria-label="Planète suivante"
+                aria-label={tr.nextPlanet}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -129,7 +133,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={planet.anyOnStrike}
                 className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-300 disabled:opacity-40 text-[11px] font-semibold whitespace-nowrap cursor-pointer"
               >
-                Déployer ({totalHangarShips})
+                {tr.deployBtn(totalHangarShips)}
               </button>
             )}
             <button
@@ -137,7 +141,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
               onClick={() => setMobileExpanded(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-[11px] font-medium whitespace-nowrap cursor-pointer"
             >
-              <span>{planet.isPlayer ? 'Gérer' : 'Infos'}</span>
+              <span>{planet.isPlayer ? tr.manageBtn : tr.infoBtn}</span>
               <ChevronUp className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -167,13 +171,13 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
               onClick={() => onFocusPlanet(planet.id)}
               className="px-2 py-1 text-[11px] font-medium text-slate-300 bg-slate-800 rounded-md cursor-pointer"
             >
-              Centrer
+              {tr.centerBtn}
             </button>
             <button
               type="button"
               onClick={() => setMobileExpanded(false)}
               className="flex items-center gap-0.5 px-2 py-1 text-[11px] font-medium text-slate-300 bg-slate-800 rounded-md cursor-pointer"
-              aria-label="Réduire"
+              aria-label={tr.collapseBtn}
             >
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
@@ -183,19 +187,28 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
         {/* Inline compact stats */}
         <div className="flex items-center justify-between text-[11px] text-slate-300 font-mono-tabular">
           <span>
-            Orbite {planet.orbitalUsed}/{planet.orbitalCapacity}
+            {tr.orbitLabel} {planet.orbitalUsed}/{planet.orbitalCapacity}
           </span>
-          <span className="text-amber-300">{formatCount(planet.coins)} p</span>
+          <span className="text-amber-300">
+            {formatCount(planet.coins)} {tr.coinsLabel}
+          </span>
           <span>
-            Ouvr. {planet.workersUsed}/{formatCount(planet.population)}
+            {tr.workersLabel} {planet.workersUsed}/
+            {formatCount(planet.population)}
           </span>
         </div>
 
         {!planet.isPlayer ? (
           <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-            <span>Usines: {planet.factories.length}</span>
-            <span>Hangars: {planet.hangars.length} (?)</span>
-            <span>Destr.: {planet.orbitalDestroyerCount}</span>
+            <span>
+              {tr.visibleFactories}: {planet.factories.length}
+            </span>
+            <span>
+              {tr.visibleHangars}: {planet.hangars.length} ({tr.hiddenShort})
+            </span>
+            <span>
+              {tr.orbitalDestroyers}: {planet.orbitalDestroyerCount}
+            </span>
           </div>
         ) : (
           <div className="space-y-2 pt-1 border-t border-slate-800">
@@ -209,7 +222,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 onClick={() => onSetN(planet.id, planet.nRatio - 1)}
                 disabled={planet.nRatio <= MIN_N_RATIO}
                 className="w-7 h-7 flex items-center justify-center rounded bg-slate-800 disabled:opacity-40 text-xs font-semibold cursor-pointer"
-                aria-label="Diminuer N"
+                aria-label={tr.decreaseN}
               >
                 -
               </button>
@@ -222,14 +235,14 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   onSetN(planet.id, parseInt(e.target.value, 10))
                 }
                 className="tactical-range flex-1"
-                aria-label="Ratio d'envoi en orbite N"
+                aria-label={tr.sendToOrbitLabel}
               />
               <button
                 type="button"
                 onClick={() => onSetN(planet.id, planet.nRatio + 1)}
                 disabled={planet.nRatio >= MAX_N_RATIO}
                 className="w-7 h-7 flex items-center justify-center rounded bg-slate-800 disabled:opacity-40 text-xs font-semibold cursor-pointer"
-                aria-label="Augmenter N"
+                aria-label={tr.increaseN}
               >
                 +
               </button>
@@ -243,9 +256,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={!canAffordFactory}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="font-semibold text-white">+ Usine</span>
+                <span className="font-semibold text-white">{tr.addFactory}</span>
                 <span className="font-mono-tabular text-amber-300">
-                  {FACTORY_COST}p
+                  {FACTORY_COST}
                 </span>
               </button>
 
@@ -255,9 +268,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={!canAffordHangar}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="font-semibold text-white">+ Hangar</span>
+                <span className="font-semibold text-white">{tr.addHangar}</span>
                 <span className="font-mono-tabular text-amber-300">
-                  {HANGAR_COST}p
+                  {HANGAR_COST}
                 </span>
               </button>
 
@@ -267,9 +280,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={planet.factories.length === 0}
                 className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900/90 disabled:opacity-35 border border-slate-700/60 text-[10px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="text-slate-300">Vendre Usine</span>
+                <span className="text-slate-300">{tr.sellFactory}</span>
                 <span className="font-mono-tabular text-emerald-400">
-                  +{FACTORY_COST / 2}p
+                  +{FACTORY_COST / 2}
                 </span>
               </button>
 
@@ -279,9 +292,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={planet.hangars.length === 0}
                 className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900/90 disabled:opacity-35 border border-slate-700/60 text-[10px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="text-slate-300">Vendre Hangar</span>
+                <span className="text-slate-300">{tr.sellHangar}</span>
                 <span className="font-mono-tabular text-emerald-400">
-                  +{HANGAR_COST / 2}p
+                  +{HANGAR_COST / 2}
                 </span>
               </button>
             </div>
@@ -294,19 +307,22 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             >
               <span className="font-semibold text-sky-200">
                 {planet.hasShield
-                  ? `Bouclier (${planet.shieldHp}/${planet.maxShieldHp})`
-                  : 'Bouclier planétaire'}
+                  ? tr.shieldActiveShort(planet.shieldHp, planet.maxShieldHp)
+                  : tr.planetaryShield}
               </span>
               <span className="font-mono-tabular text-amber-300">
-                {PLANET_SHIELD_COST}p
+                {PLANET_SHIELD_COST}
               </span>
             </button>
 
             {/* Compact Buildings & Deploy */}
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="text-slate-400 truncate font-mono-tabular">
-                U:{planet.factories.length} · H:{planet.hangars.length} (
-                {totalHangarShips} vaisseaux)
+                {tr.factoriesHeader(
+                  planet.factories.length,
+                  planet.hangars.length
+                )}{' '}
+                ({totalHangarShips} {tr.shipsUnit})
               </span>
               {totalHangarShips > 0 && (
                 <button
@@ -315,7 +331,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   disabled={planet.anyOnStrike}
                   className="text-sky-400 disabled:text-slate-500 font-semibold whitespace-nowrap cursor-pointer"
                 >
-                  Déployer ({totalHangarShips})
+                  {tr.deployBtn(totalHangarShips)}
                 </button>
               )}
             </div>
@@ -345,13 +361,17 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             {planet.underAttack && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-rose-400 font-medium">Attaquée</span>
+                <span className="text-rose-400 font-medium">
+                  {tr.underAttack}
+                </span>
               </>
             )}
             {planet.isPlayer && planet.anyOnStrike && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-400 font-medium">Grève</span>
+                <span className="text-amber-400 font-medium">
+                  {tr.strikeShort}
+                </span>
               </>
             )}
           </div>
@@ -361,27 +381,30 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
           onClick={() => onFocusPlanet(planet.id)}
           className="px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700/80 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Centrer
+          {tr.centerBtn}
         </button>
       </div>
 
       {/* Key metrics */}
       <div className="grid grid-cols-3 gap-2 py-3 border-b border-slate-800 text-xs">
         <div>
-          <div className="text-slate-400">Orbite</div>
+          <div className="text-slate-400">{tr.orbitLabel}</div>
           <div className="font-mono-tabular text-sm font-semibold text-slate-100">
             {planet.orbitalUsed}/{planet.orbitalCapacity}
           </div>
         </div>
         <div>
-          <div className="text-slate-400">Pièces</div>
+          <div className="text-slate-400">{tr.coinsLabel}</div>
           <div className="font-mono-tabular text-sm font-semibold text-amber-300">
             {formatCount(planet.coins)}
           </div>
         </div>
         <div>
-          <div className="text-slate-400">Ouvriers</div>
-          <div className="font-mono-tabular text-sm font-semibold text-slate-100 truncate" title={`${planet.workersUsed} / ${Math.floor(planet.population)}`}>
+          <div className="text-slate-400">{tr.workersLabel}</div>
+          <div
+            className="font-mono-tabular text-sm font-semibold text-slate-100 truncate"
+            title={`${planet.workersUsed} / ${Math.floor(planet.population)}`}
+          >
             {planet.workersUsed}/{formatCount(planet.population)}
           </div>
         </div>
@@ -390,19 +413,19 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
       {!planet.isPlayer ? (
         <div className="pt-3 text-xs text-slate-400 space-y-1.5">
           <div className="flex justify-between">
-            <span>Usines visibles</span>
+            <span>{tr.visibleFactories}</span>
             <span className="font-mono-tabular text-slate-200">
               {planet.factories.length}
             </span>
           </div>
           <div className="flex justify-between">
-            <span>Hangars visibles</span>
+            <span>{tr.visibleHangars}</span>
             <span className="font-mono-tabular text-slate-200">
-              {planet.hangars.length} (effectif masqué)
+              {planet.hangars.length} ({tr.hiddenRoster})
             </span>
           </div>
           <div className="flex justify-between">
-            <span>Destroyers en orbite</span>
+            <span>{tr.orbitalDestroyers}</span>
             <span className="font-mono-tabular text-slate-200">
               {planet.orbitalDestroyerCount}
             </span>
@@ -414,7 +437,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
           <div>
             <div className="flex items-center justify-between text-xs mb-1.5">
               <span className="text-slate-300 font-medium">
-                Envoi en orbite : 1 sur N
+                {tr.sendToOrbitLabel}
               </span>
               <span className="font-mono-tabular text-sky-400 font-semibold">
                 N = {planet.nRatio} ({planet.shipCounter}/{planet.nRatio})
@@ -426,7 +449,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 onClick={() => onSetN(planet.id, planet.nRatio - 1)}
                 disabled={planet.nRatio <= MIN_N_RATIO}
                 className="w-7 h-7 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-sm font-semibold cursor-pointer"
-                aria-label="Diminuer N"
+                aria-label={tr.decreaseN}
               >
                 -
               </button>
@@ -439,14 +462,14 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   onSetN(planet.id, parseInt(e.target.value, 10))
                 }
                 className="tactical-range flex-1"
-                aria-label="Ratio d'envoi en orbite N"
+                aria-label={tr.sendToOrbitLabel}
               />
               <button
                 type="button"
                 onClick={() => onSetN(planet.id, planet.nRatio + 1)}
                 disabled={planet.nRatio >= MAX_N_RATIO}
                 className="w-7 h-7 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-sm font-semibold cursor-pointer"
-                aria-label="Augmenter N"
+                aria-label={tr.increaseN}
               >
                 +
               </button>
@@ -462,16 +485,16 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={!canAffordFactory}
                 title={
                   idlePop < FACTORY_WORKERS
-                    ? `Nécessite ${FACTORY_WORKERS} habitants libres`
-                    : `Coût : ${FACTORY_COST} pièces`
+                    ? tr.toastInsufficientWorkforceShort
+                    : `${FACTORY_COST} ${tr.coinsLabel}`
                 }
                 className="flex flex-col items-start px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 disabled:opacity-45 disabled:hover:bg-slate-800/90 border border-slate-700/70 transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <span className="text-xs font-semibold text-white whitespace-nowrap">
-                  + Usine
+                  {tr.addFactory}
                 </span>
                 <span className="font-mono-tabular text-[11px] text-amber-300">
-                  {FACTORY_COST} p · {FACTORY_WORKERS} hab
+                  {FACTORY_COST} · {FACTORY_WORKERS} {tr.habUnit}
                 </span>
               </button>
 
@@ -481,16 +504,16 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={!canAffordHangar}
                 title={
                   idlePop < HANGAR_WORKERS
-                    ? `Nécessite ${HANGAR_WORKERS} habitants libres`
-                    : `Coût : ${HANGAR_COST} pièces`
+                    ? tr.toastInsufficientWorkforceShort
+                    : `${HANGAR_COST} ${tr.coinsLabel}`
                 }
                 className="flex flex-col items-start px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 disabled:opacity-45 disabled:hover:bg-slate-800/90 border border-slate-700/70 transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <span className="text-xs font-semibold text-white whitespace-nowrap">
-                  + Hangar
+                  {tr.addHangar}
                 </span>
                 <span className="font-mono-tabular text-[11px] text-amber-300">
-                  {HANGAR_COST} p · {HANGAR_WORKERS} hab
+                  {HANGAR_COST} · {HANGAR_WORKERS} {tr.habUnit}
                 </span>
               </button>
 
@@ -500,9 +523,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={planet.factories.length === 0}
                 className="flex items-center justify-between px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-800 disabled:opacity-35 border border-slate-700/60 text-[11px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="text-slate-300">Vendre Usine</span>
+                <span className="text-slate-300">{tr.sellFactory}</span>
                 <span className="font-mono-tabular text-emerald-400">
-                  +{FACTORY_COST / 2}p
+                  +{FACTORY_COST / 2}
                 </span>
               </button>
 
@@ -512,9 +535,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 disabled={planet.hangars.length === 0}
                 className="flex items-center justify-between px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-800 disabled:opacity-35 border border-slate-700/60 text-[11px] cursor-pointer disabled:cursor-not-allowed"
               >
-                <span className="text-slate-300">Vendre Hangar</span>
+                <span className="text-slate-300">{tr.sellHangar}</span>
                 <span className="font-mono-tabular text-emerald-400">
-                  +{HANGAR_COST / 2}p
+                  +{HANGAR_COST / 2}
                 </span>
               </button>
             </div>
@@ -527,11 +550,11 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             >
               <span className="font-semibold text-sky-200">
                 {planet.hasShield
-                  ? `Bouclier actif (${planet.shieldHp}/${planet.maxShieldHp})`
-                  : 'Bouclier planétaire'}
+                  ? tr.shieldActiveLong(planet.shieldHp, planet.maxShieldHp)
+                  : tr.planetaryShield}
               </span>
               <span className="font-mono-tabular text-[11px] text-amber-300">
-                {PLANET_SHIELD_COST} p
+                {PLANET_SHIELD_COST}
               </span>
             </button>
           </div>
@@ -540,8 +563,10 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
           <div className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-400">
               <span>
-                Usines ({planet.factories.length}) · Hangars (
-                {planet.hangars.length})
+                {tr.factoriesHeader(
+                  planet.factories.length,
+                  planet.hangars.length
+                )}
               </span>
               {totalHangarShips > 0 && (
                 <button
@@ -550,7 +575,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   disabled={planet.anyOnStrike}
                   className="text-sky-400 hover:text-sky-300 disabled:text-slate-500 font-medium cursor-pointer disabled:cursor-not-allowed"
                 >
-                  Déployer hangars ({totalHangarShips})
+                  {tr.deployHangarsBtn(totalHangarShips)}
                 </button>
               )}
             </div>
@@ -562,7 +587,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 >
                   U{i + 1}:
                   {f.onStrike
-                    ? 'Grève'
+                    ? tr.strikeShort
                     : f.destroyerLevel >= 0
                     ? f.destroyerLevel === 8
                       ? 'EM'

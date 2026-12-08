@@ -1,9 +1,12 @@
 import React, { useEffect } from 'react';
-import { DifficultyLevel, GameConfig } from '../game/types';
+import { DifficultyLevel, GameConfig, Language } from '../game/types';
+import { getTranslations, LANGUAGE_LABELS } from '../i18n';
 
 interface TitleOverlayProps {
   config: GameConfig;
   isMobile: boolean;
+  language: Language;
+  onChangeLanguage: (lang: Language) => void;
   onChangeConfig: (next: GameConfig) => void;
   onStart: () => void;
 }
@@ -11,9 +14,13 @@ interface TitleOverlayProps {
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   config,
   isMobile,
+  language,
+  onChangeLanguage,
   onChangeConfig,
   onStart,
 }) => {
+  const tr = getTranslations(language);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -28,13 +35,34 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   const planetCounts: (4 | 5 | 6)[] = [4, 5, 6];
   const asteroidPresets: number[] = [0, 15, 30, 50];
   const difficulties: { id: DifficultyLevel; label: string }[] = [
-    { id: 'normale', label: 'Normale' },
-    { id: 'tactique', label: 'Tactique' },
-    { id: 'acharnee', label: 'Acharnée' },
+    { id: 'normale', label: tr.difficultyLabels.normale },
+    { id: 'tactique', label: tr.difficultyLabels.tactique },
+    { id: 'acharnee', label: tr.difficultyLabels.acharnee },
   ];
+  const languages: Language[] = ['fr', 'de', 'en'];
 
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto bg-gradient-to-r from-[#050814]/95 via-[#050814]/84 to-[#050814]/35 p-4 sm:p-8 md:p-12">
+      {/* Top Language Selector */}
+      <div className="flex justify-end w-full">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0F172A]/95 border border-slate-700/60">
+          {languages.map((lang) => (
+            <button
+              key={lang}
+              type="button"
+              onClick={() => onChangeLanguage(lang)}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                language === lang
+                  ? 'bg-sky-500 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {LANGUAGE_LABELS[lang]}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="max-w-xl my-auto py-2">
         {/* Bespoke inline SVG orbital lockup */}
         <div className="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-5">
@@ -70,7 +98,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
           </svg>
           <div>
             <p className="text-[11px] sm:text-xs font-medium tracking-wide text-sky-400">
-              Stratégie spatiale · {isMobile ? 'Mode Téléphone' : 'Mode PC'}
+              {tr.strategyTag(isMobile)}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-slate-50 text-balance">
               Astraea
@@ -79,16 +107,14 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         </div>
 
         <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-4 sm:mb-6 max-w-lg">
-          Dirigez une planète en guerre ouverte. Gérez usines, hangars,
-          boucliers et flottes orbitales pour conquérir toutes les planètes et
-          détruire tous les vaisseaux adverses.
+          {tr.subtitle}
         </p>
 
         {/* Configuration selectors */}
         <div className="space-y-3 sm:space-y-4 mb-5 sm:mb-7">
           <div>
             <div className="text-xs font-medium text-slate-400 mb-1.5">
-              Planètes dans le système
+              {tr.planetsInSystem}
             </div>
             <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0F172A] border border-slate-700/60">
               {planetCounts.map((count) => (
@@ -102,7 +128,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  {count} planètes
+                  {tr.planetsCountLabel(count)}
                 </button>
               ))}
             </div>
@@ -110,7 +136,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
           <div>
             <div className="text-xs font-medium text-slate-400 mb-1.5">
-              Intelligence artificielle adverse
+              {tr.enemyAi}
             </div>
             <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0F172A] border border-slate-700/60">
               {difficulties.map((d) => (
@@ -132,7 +158,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
           <div>
             <div className="text-xs font-medium text-slate-400 mb-1.5">
-              Astéroïdes dans le système
+              {tr.asteroidsInSystem}
             </div>
             <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0F172A] border border-slate-700/60">
               {asteroidPresets.map((ast) => (
@@ -158,20 +184,28 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         {/* Concise Rules Overview */}
         <div className="border-t border-slate-800/90 pt-3 sm:pt-5 mb-5 sm:mb-7 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 sm:gap-y-2.5 text-[11px] sm:text-xs text-slate-300 leading-relaxed">
           <div>
-            <span className="text-sky-400 font-semibold">Destroyers :</span>{' '}
-            évoluent jusqu&apos;au Niv. 8 (Usine orbitale &amp; Étoile de la mort).
+            <span className="text-sky-400 font-semibold">
+              {tr.rulesDestroyersTitle}
+            </span>{' '}
+            {tr.rulesDestroyersBody}
           </div>
           <div>
-            <span className="text-sky-400 font-semibold">Hangars :</span>{' '}
-            régénèrent (+100%/20s) et améliorent (+10 % / Tup 4s).
+            <span className="text-sky-400 font-semibold">
+              {tr.rulesHangarsTitle}
+            </span>{' '}
+            {tr.rulesHangarsBody}
           </div>
           <div>
-            <span className="text-sky-400 font-semibold">Défense &amp; Risques :</span>{' '}
-            bouclier planétaire (1000p), comètes et astéroïdes.
+            <span className="text-sky-400 font-semibold">
+              {tr.rulesDefenseTitle}
+            </span>{' '}
+            {tr.rulesDefenseBody}
           </div>
           <div>
-            <span className="text-sky-400 font-semibold">Trésorerie :</span>{' '}
-            partagée également entre vos planètes ; vente à 50 %.
+            <span className="text-sky-400 font-semibold">
+              {tr.rulesTreasuryTitle}
+            </span>{' '}
+            {tr.rulesTreasuryBody}
           </div>
         </div>
 
@@ -181,11 +215,11 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             onClick={onStart}
             className="px-6 sm:px-7 py-2.5 sm:py-3 rounded-lg bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-semibold text-sm tracking-tight transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            Lancer la partie
+            {tr.startGame}
           </button>
           {!isMobile && (
             <span className="text-xs text-slate-400">
-              Appuyez sur Entrée ou Espace
+              {tr.pressEnterOrSpace}
             </span>
           )}
         </div>
@@ -195,23 +229,23 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
       <div className="text-[11px] sm:text-xs text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-3">
         {isMobile ? (
           <>
-            <span>Glisser : Encadrer les vaisseaux</span>
+            <span>{tr.hintMobileSelect}</span>
             <span aria-hidden="true">·</span>
-            <span>Toucher planète : Attaquer</span>
+            <span>{tr.hintMobileTap}</span>
             <span aria-hidden="true">·</span>
-            <span>Mode Caméra (M) : Glisser vue &amp; pincer 2 doigts pour zoomer</span>
+            <span>{tr.hintMobileCam}</span>
           </>
         ) : (
           <>
-            <span>Glisser : Encadrer les vaisseaux (V)</span>
+            <span>{tr.hintPcSelect}</span>
             <span aria-hidden="true">·</span>
-            <span>Clic gauche planète : Attaquer</span>
+            <span>{tr.hintPcClick}</span>
             <span aria-hidden="true">·</span>
-            <span>Double-clic hangar : Déployer</span>
+            <span>{tr.hintPcHangar}</span>
             <span aria-hidden="true">·</span>
-            <span>Clic droit glissé / Mode Caméra (M) / ZQSD : Vue</span>
+            <span>{tr.hintPcView}</span>
             <span aria-hidden="true">·</span>
-            <span>Molette : Zoom</span>
+            <span>{tr.hintPcZoom}</span>
           </>
         )}
       </div>

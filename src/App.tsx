@@ -3,17 +3,19 @@ import {
   BoxSelect,
   Hand,
   HelpCircle,
+  Maximize2,
+  Music,
   Pause,
   Play,
   RotateCcw,
   Volume2,
   VolumeX,
-  Maximize2,
 } from 'lucide-react';
 import { audioFX } from './game/AudioFX';
 import { DEFAULT_ASTEROID_COUNT } from './game/constants';
 import { GameController } from './game/GameController';
-import { GameConfig, HudSnapshot } from './game/types';
+import { GameConfig, HudSnapshot, Language } from './game/types';
+import { getStoredLanguage, getTranslations, LANGUAGE_LABELS } from './i18n';
 import { useDevicePlatform } from './hooks/useDevicePlatform';
 import { TitleOverlay } from './components/TitleOverlay';
 import { PlanetInspector } from './components/PlanetInspector';
@@ -24,6 +26,8 @@ function formatDuration(totalSec: number): string {
   const secs = Math.floor(totalSec % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
+
+const LANGUAGES: Language[] = ['fr', 'de', 'en'];
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -36,8 +40,15 @@ export default function App() {
     asteroidCount: DEFAULT_ASTEROID_COUNT,
   });
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [language, setLanguage] = useState<Language>(() => getStoredLanguage());
   const [muted, setMuted] = useState(false);
+  const [musicEnabled, setMusicEnabled] = useState(() =>
+    audioFX.isMusicEnabled()
+  );
   const [showHelp, setShowHelp] = useState(false);
+
+  const activeLanguage = hud?.language ?? language;
+  const tr = getTranslations(activeLanguage);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -57,6 +68,17 @@ export default function App() {
     controllerRef.current?.returnToTitle(next);
   }, []);
 
+  const handleChangeLanguage = useCallback((lang: Language) => {
+    setLanguage(lang);
+    controllerRef.current?.setLanguage(lang);
+  }, []);
+
+  const handleCycleLanguage = useCallback(() => {
+    const idx = LANGUAGES.indexOf(activeLanguage);
+    const next = LANGUAGES[(idx + 1) % LANGUAGES.length];
+    handleChangeLanguage(next);
+  }, [activeLanguage, handleChangeLanguage]);
+
   const handleStart = useCallback(() => {
     controllerRef.current?.startNewGame(config);
   }, [config]);
@@ -65,6 +87,14 @@ export default function App() {
     setMuted((prev) => {
       const next = !prev;
       audioFX.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleMusic = useCallback(() => {
+    setMusicEnabled((prev) => {
+      const next = !prev;
+      audioFX.setMusicEnabled(next);
       return next;
     });
   }, []);
@@ -100,6 +130,8 @@ export default function App() {
         <TitleOverlay
           config={config}
           isMobile={isMobile}
+          language={activeLanguage}
+          onChangeLanguage={handleChangeLanguage}
           onChangeConfig={handleChangeConfig}
           onStart={handleStart}
         />
@@ -116,11 +148,11 @@ export default function App() {
           {isMobile ? (
             <div className="flex flex-col gap-1.5 w-full max-w-full">
               {/* Mobile Top Row 1: Compact Stats + System Actions */}
-              <div className="flex items-center justify-between gap-1.5 w-full">
-                <div className="pointer-events-auto flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0B1120]/95 border border-slate-700/60 text-[11px] min-w-0">
-                  <div className="flex items-baseline gap-1 whitespace-nowrap">
+              <div className="flex items-center justify-between gap-1 w-full">
+                <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0B1120]/95 border border-slate-700/60 text-[11px] min-w-0">
+                  <div className="flex items-baseline gap-0.5 whitespace-nowrap">
                     <span className="font-mono-tabular font-bold text-amber-300">
-                      {hud.playerCoins}p
+                      {hud.playerCoins}
                     </span>
                     <span
                       className={`font-mono-tabular text-[10px] ${
@@ -137,13 +169,13 @@ export default function App() {
                     ·
                   </span>
                   <span className="font-mono-tabular text-sky-400 font-semibold whitespace-nowrap">
-                    {hud.playerOwnedCount}/{hud.totalPlanets} pl
+                    {hud.playerOwnedCount}/{hud.totalPlanets}
                   </span>
                   <span className="text-slate-700" aria-hidden="true">
                     ·
                   </span>
                   <span className="font-mono-tabular text-slate-200 font-semibold whitespace-nowrap">
-                    {hud.playerOrbitalShips} v
+                    {hud.playerOrbitalShips}
                   </span>
                 </div>
 
@@ -151,20 +183,20 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => controllerRef.current?.toggleSpeed()}
-                    className={`px-2 py-1 rounded-md text-[11px] font-mono-tabular font-semibold cursor-pointer ${
+                    className={`px-1.5 py-1 rounded-md text-[11px] font-mono-tabular font-semibold cursor-pointer ${
                       hud.speedMultiplier === 2
                         ? 'bg-sky-500 text-slate-950'
                         : 'text-slate-200'
                     }`}
-                    aria-label="Vitesse"
+                    aria-label={tr.speedLabel}
                   >
                     {hud.speedMultiplier}x
                   </button>
                   <button
                     type="button"
                     onClick={() => controllerRef.current?.togglePause()}
-                    className="p-1.5 rounded-md text-slate-200 cursor-pointer"
-                    aria-label={hud.mode === 'PAUSED' ? 'Reprendre' : 'Pause'}
+                    className="p-1 rounded-md text-slate-200 cursor-pointer"
+                    aria-label={hud.mode === 'PAUSED' ? tr.resume : tr.pause}
                   >
                     {hud.mode === 'PAUSED' ? (
                       <Play className="w-3.5 h-3.5 text-sky-400" />
@@ -175,16 +207,30 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => controllerRef.current?.resetOverview()}
-                    className="p-1.5 rounded-md text-slate-300 cursor-pointer"
-                    aria-label="Vue d'ensemble"
+                    className="p-1 rounded-md text-slate-300 cursor-pointer"
+                    aria-label={tr.overview}
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
+                    onClick={handleToggleMusic}
+                    className="p-1 rounded-md text-slate-300 cursor-pointer"
+                    aria-label={musicEnabled ? tr.musicOff : tr.musicOn}
+                  >
+                    <Music
+                      className={`w-3.5 h-3.5 ${
+                        musicEnabled && !muted
+                          ? 'text-sky-400'
+                          : 'text-slate-500'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleToggleMute}
-                    className="p-1.5 rounded-md text-slate-300 cursor-pointer"
-                    aria-label={muted ? 'Activer le son' : 'Couper le son'}
+                    className="p-1 rounded-md text-slate-300 cursor-pointer"
+                    aria-label={muted ? tr.muteOn : tr.muteOff}
                   >
                     {muted ? (
                       <VolumeX className="w-3.5 h-3.5 text-rose-400" />
@@ -194,17 +240,25 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={handleCycleLanguage}
+                    className="px-1.5 py-1 rounded-md text-[10px] font-semibold text-slate-200 bg-slate-800/80 cursor-pointer"
+                    aria-label="Language"
+                  >
+                    {LANGUAGE_LABELS[activeLanguage]}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowHelp(true)}
-                    className="p-1.5 rounded-md text-slate-300 cursor-pointer"
-                    aria-label="Aide"
+                    className="p-1 rounded-md text-slate-300 cursor-pointer"
+                    aria-label={tr.helpTitle}
                   >
                     <HelpCircle className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => controllerRef.current?.returnToTitle(config)}
-                    className="p-1.5 rounded-md text-slate-300 cursor-pointer"
-                    aria-label="Menu"
+                    className="p-1 rounded-md text-slate-300 cursor-pointer"
+                    aria-label={tr.menuTitle}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -226,7 +280,7 @@ export default function App() {
                     }`}
                   >
                     <BoxSelect className="w-3 h-3" />
-                    <span>Sélection</span>
+                    <span>{tr.selectionShort}</span>
                   </button>
                   <button
                     type="button"
@@ -238,7 +292,7 @@ export default function App() {
                     }`}
                   >
                     <Hand className="w-3 h-3" />
-                    <span>Caméra M (2 doigts zoom)</span>
+                    <span>{tr.cameraMobileLabel}</span>
                   </button>
                 </div>
 
@@ -246,13 +300,12 @@ export default function App() {
                   {hud.playerOwnedCount === hud.totalPlanets &&
                     hud.enemySpaceShips > 0 && (
                       <span className="px-2 py-1 rounded-md bg-rose-950/90 border border-rose-500/40 text-[11px] text-rose-300 font-semibold whitespace-nowrap">
-                        {hud.enemySpaceShips} ennemi
-                        {hud.enemySpaceShips > 1 ? 's' : ''}
+                        {tr.remainingEnemiesMobile(hud.enemySpaceShips)}
                       </span>
                     )}
                   {hud.playerAnyStrike && (
                     <span className="px-2 py-1 rounded-md bg-amber-950/90 border border-amber-500/40 text-[11px] text-amber-300 font-semibold whitespace-nowrap">
-                      Grève
+                      {tr.strikeShort}
                     </span>
                   )}
                 </div>
@@ -264,7 +317,7 @@ export default function App() {
               {/* Top-Left Empire Treasury & Status */}
               <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 rounded-xl bg-[#0B1120]/95 border border-slate-700/60 text-xs">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-slate-400">Trésor</span>
+                  <span className="text-slate-400">{tr.treasury}</span>
                   <span className="font-mono-tabular text-sm font-bold text-amber-300">
                     {hud.playerCoins}
                   </span>
@@ -285,7 +338,7 @@ export default function App() {
                 </span>
 
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-slate-400">Planètes</span>
+                  <span className="text-slate-400">{tr.planets}</span>
                   <span className="font-mono-tabular text-sm font-semibold text-sky-400">
                     {hud.playerOwnedCount}/{hud.totalPlanets}
                   </span>
@@ -296,7 +349,7 @@ export default function App() {
                 </span>
 
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-slate-400">Flotte orbitale</span>
+                  <span className="text-slate-400">{tr.orbitalFleet}</span>
                   <span className="font-mono-tabular text-sm font-semibold text-slate-100">
                     {hud.playerOrbitalShips}
                   </span>
@@ -309,7 +362,7 @@ export default function App() {
                         ·
                       </span>
                       <span className="text-rose-400 font-semibold">
-                        Vaisseaux adverses restants : {hud.enemySpaceShips}
+                        {tr.remainingEnemiesDesktop(hud.enemySpaceShips)}
                       </span>
                     </>
                   )}
@@ -320,7 +373,7 @@ export default function App() {
                       ·
                     </span>
                     <span className="text-amber-400 font-semibold">
-                      Grève en cours
+                      {tr.strikeOngoing}
                     </span>
                   </>
                 )}
@@ -338,10 +391,9 @@ export default function App() {
                       ? 'bg-sky-500 text-slate-950 font-semibold'
                       : 'text-slate-300 hover:text-white hover:bg-slate-800'
                   }`}
-                  title="Sélectionner des vaisseaux par cliquer-glisser gauche (Touche V ou Tab)"
                 >
                   <BoxSelect className="w-3.5 h-3.5" />
-                  <span>Sélection (V)</span>
+                  <span>{tr.selectionKey}</span>
                 </button>
                 <button
                   type="button"
@@ -351,10 +403,9 @@ export default function App() {
                       ? 'bg-sky-500 text-slate-950 font-semibold'
                       : 'text-slate-300 hover:text-white hover:bg-slate-800'
                   }`}
-                  title="Déplacer la vue par cliquer-glisser gauche (Touche M ou Tab — Clic droit glissé toujours actif)"
                 >
                   <Hand className="w-3.5 h-3.5" />
-                  <span>Caméra (M)</span>
+                  <span>{tr.cameraKey}</span>
                 </button>
               </div>
 
@@ -368,7 +419,7 @@ export default function App() {
                       ? 'bg-sky-500 text-slate-950'
                       : 'text-slate-200 hover:bg-slate-800'
                   }`}
-                  title="Vitesse de simulation"
+                  title={tr.speedLabel}
                 >
                   {hud.speedMultiplier}x
                 </button>
@@ -377,17 +428,16 @@ export default function App() {
                   type="button"
                   onClick={() => controllerRef.current?.togglePause()}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
-                  title="Pause (Espace ou P)"
                 >
                   {hud.mode === 'PAUSED' ? (
                     <>
                       <Play className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Reprendre</span>
+                      <span>{tr.resume}</span>
                     </>
                   ) : (
                     <>
                       <Pause className="w-3.5 h-3.5" />
-                      <span>Pause</span>
+                      <span>{tr.pause}</span>
                     </>
                   )}
                 </button>
@@ -396,18 +446,34 @@ export default function App() {
                   type="button"
                   onClick={() => controllerRef.current?.resetOverview()}
                   className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Vue d'ensemble du système (Touche 0)"
-                  aria-label="Vue d'ensemble du système"
+                  title={tr.overview}
+                  aria-label={tr.overview}
                 >
                   <Maximize2 className="w-4 h-4" />
                 </button>
 
                 <button
                   type="button"
+                  onClick={handleToggleMusic}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  title={musicEnabled ? tr.musicOff : tr.musicOn}
+                  aria-label={musicEnabled ? tr.musicOff : tr.musicOn}
+                >
+                  <Music
+                    className={`w-4 h-4 ${
+                      musicEnabled && !muted
+                        ? 'text-sky-400'
+                        : 'text-slate-500'
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleToggleMute}
                   className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title={muted ? 'Activer le son' : 'Couper le son'}
-                  aria-label={muted ? 'Activer le son' : 'Couper le son'}
+                  title={muted ? tr.muteOn : tr.muteOff}
+                  aria-label={muted ? tr.muteOn : tr.muteOff}
                 >
                   {muted ? (
                     <VolumeX className="w-4 h-4 text-rose-400" />
@@ -416,12 +482,29 @@ export default function App() {
                   )}
                 </button>
 
+                <div className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-lg bg-slate-900/90 border border-slate-700/60">
+                  {LANGUAGES.map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => handleChangeLanguage(lang)}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        activeLanguage === lang
+                          ? 'bg-sky-500 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {LANGUAGE_LABELS[lang]}
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setShowHelp(true)}
                   className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Aide et règles"
-                  aria-label="Aide et règles"
+                  title={tr.helpTitle}
+                  aria-label={tr.helpTitle}
                 >
                   <HelpCircle className="w-4 h-4" />
                 </button>
@@ -430,8 +513,8 @@ export default function App() {
                   type="button"
                   onClick={() => controllerRef.current?.returnToTitle(config)}
                   className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Retour au menu"
-                  aria-label="Retour au menu"
+                  title={tr.menuTitle}
+                  aria-label={tr.menuTitle}
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -458,8 +541,8 @@ export default function App() {
             {!isMobile && (
               <div className="pointer-events-auto flex flex-col gap-1 p-2 rounded-xl bg-[#0B1120]/95 border border-slate-700/60 w-60">
                 <div className="px-2 py-0.5 text-[11px] font-medium text-slate-400 flex justify-between">
-                  <span>Planètes (1–{hud.planets.length})</span>
-                  <span>Orbite</span>
+                  <span>{tr.planetsHeader(hud.planets.length)}</span>
+                  <span>{tr.orbitHeader}</span>
                 </div>
                 {hud.planets.map((p, idx) => {
                   const isSel = selectedPlanet?.id === p.id;
@@ -509,10 +592,9 @@ export default function App() {
                     : 'px-4 py-2.5 text-xs gap-4'
                 }`}
               >
-                <div className="min-w-0 flex flex-wrap items-center gap-x-2">
+                <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold text-white font-mono-tabular">
-                    {hud.selection.count} vaisseau
-                    {hud.selection.count > 1 ? 'x' : ''}
+                    {tr.shipsSelected(hud.selection.count)}
                   </span>
                   {hud.selection.destroyerCount > 0 && (
                     <span className="text-amber-300 font-mono-tabular">
@@ -521,18 +603,20 @@ export default function App() {
                   )}
                   <span className="text-sky-300">
                     {isMobile
-                      ? 'Touchez une planète'
-                      : `Cliquez sur une planète · Atq ${hud.selection.avgAttackPct}%`}
+                      ? tr.tapTargetHint
+                      : tr.clickTargetHint(hud.selection.avgAttackPct)}
                   </span>
                   {hud.selection.deathStarIds.length > 0 && (
                     <>
                       {hud.selection.deathStarReady ? (
                         <span className="text-rose-400 font-semibold">
-                          Étoile prête !
+                          {tr.deathStarReady}
                         </span>
                       ) : hud.selection.deathStarCharging ? (
                         <span className="text-amber-300 font-mono-tabular font-semibold">
-                          Charge {hud.selection.deathStarRemainingSec}s
+                          {tr.deathStarCharging(
+                            hud.selection.deathStarRemainingSec
+                          )}
                         </span>
                       ) : (
                         <button
@@ -544,7 +628,22 @@ export default function App() {
                           }
                           className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold cursor-pointer"
                         >
-                          Charger Étoile (30s)
+                          {tr.chargeDeathStarBtn}
+                        </button>
+                      )}
+                      {hud.selection.deathStarHangarCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            hud.selection.deathStarIds.forEach((id) =>
+                              controllerRef.current?.deployDeathStarHangar(id)
+                            )
+                          }
+                          className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-semibold cursor-pointer"
+                        >
+                          {tr.deployDeathStarHangarBtn(
+                            hud.selection.deathStarHangarCount
+                          )}
                         </button>
                       )}
                     </>
@@ -555,7 +654,7 @@ export default function App() {
                   onClick={() => controllerRef.current?.clearShipSelection()}
                   className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Annuler
+                  {tr.cancel}
                 </button>
               </div>
             )}
@@ -566,6 +665,7 @@ export default function App() {
                 planet={selectedPlanet}
                 playerCoins={hud.playerCoins}
                 isMobile={isMobile}
+                language={activeLanguage}
                 onPrevPlanet={() => cyclePlanet(-1)}
                 onNextPlanet={() => cyclePlanet(1)}
                 onSetN={(id, n) => controllerRef.current?.setNRatio(id, n)}
@@ -601,11 +701,14 @@ export default function App() {
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050814]/75 p-4">
           <div className="w-full max-w-sm rounded-xl bg-[#0F172A] border border-slate-700/70 p-6 text-center space-y-4">
             <h2 className="font-display text-2xl font-bold text-white">
-              Partie en pause
+              {tr.pausedTitle}
             </h2>
             <p className="text-xs text-slate-400">
-              Temps écoulé : {formatDuration(hud.stats.elapsedSeconds)} ·
-              Planètes : {hud.playerOwnedCount}/{hud.totalPlanets}
+              {tr.pausedMeta(
+                formatDuration(hud.stats.elapsedSeconds),
+                hud.playerOwnedCount,
+                hud.totalPlanets
+              )}
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <button
@@ -613,21 +716,21 @@ export default function App() {
                 onClick={() => controllerRef.current?.togglePause()}
                 className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm cursor-pointer"
               >
-                Reprendre
+                {tr.resume}
               </button>
               <button
                 type="button"
                 onClick={handleStart}
                 className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm cursor-pointer"
               >
-                Recommencer
+                {tr.restart}
               </button>
               <button
                 type="button"
                 onClick={() => controllerRef.current?.returnToTitle(config)}
                 className="w-full py-2.5 rounded-lg text-slate-400 hover:text-white text-sm cursor-pointer"
               >
-                Menu principal
+                {tr.mainMenu}
               </button>
             </div>
           </div>
@@ -644,43 +747,39 @@ export default function App() {
                   hud.mode === 'VICTORY' ? 'text-sky-400' : 'text-rose-400'
                 }`}
               >
-                {hud.mode === 'VICTORY'
-                  ? 'Système stellaire unifié'
-                  : 'Effondrement de la République'}
+                {hud.mode === 'VICTORY' ? tr.victoryTag : tr.defeatTag}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1">
-                {hud.mode === 'VICTORY' ? 'Victoire totale' : 'Défaite'}
+                {hud.mode === 'VICTORY' ? tr.victoryTitle : tr.defeatTitle}
               </h2>
               <p className="text-sm text-slate-300 mt-1">
-                {hud.mode === 'VICTORY'
-                  ? 'Toutes les planètes sont conquises et tous les vaisseaux adverses ont été détruits.'
-                  : 'Votre dernière planète a été conquise par les forces adverses.'}
+                {hud.mode === 'VICTORY' ? tr.victoryBody : tr.defeatBody}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 py-4 border-y border-slate-800 text-xs">
               <div>
-                <div className="text-slate-400">Durée de campagne</div>
+                <div className="text-slate-400">{tr.campaignDuration}</div>
                 <div className="font-mono-tabular text-base font-semibold text-white">
                   {formatDuration(hud.stats.elapsedSeconds)}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">Planètes conquises</div>
+                <div className="text-slate-400">{tr.planetsCaptured}</div>
                 <div className="font-mono-tabular text-base font-semibold text-sky-400">
                   {hud.stats.planetsCaptured}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">Vaisseaux détruits</div>
+                <div className="text-slate-400">{tr.shipsDestroyed}</div>
                 <div className="font-mono-tabular text-base font-semibold text-white">
                   {hud.stats.shipsDestroyed}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">Primes remportées</div>
+                <div className="text-slate-400">{tr.bountiesLabel}</div>
                 <div className="font-mono-tabular text-base font-semibold text-amber-300">
-                  {hud.stats.coinsEarned} pièces
+                  {tr.bountiesEarned(hud.stats.coinsEarned)}
                 </div>
               </div>
             </div>
@@ -691,14 +790,14 @@ export default function App() {
                 onClick={handleStart}
                 className="flex-1 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm cursor-pointer whitespace-nowrap"
               >
-                Rejouer
+                {tr.playAgain}
               </button>
               <button
                 type="button"
                 onClick={() => controllerRef.current?.returnToTitle(config)}
                 className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm cursor-pointer whitespace-nowrap"
               >
-                Menu
+                {tr.menuTitle}
               </button>
             </div>
           </div>
@@ -707,7 +806,11 @@ export default function App() {
 
       {/* Help Modal */}
       {showHelp && (
-        <HelpModal isMobile={isMobile} onClose={() => setShowHelp(false)} />
+        <HelpModal
+          isMobile={isMobile}
+          language={activeLanguage}
+          onClose={() => setShowHelp(false)}
+        />
       )}
     </div>
   );

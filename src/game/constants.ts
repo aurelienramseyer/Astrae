@@ -80,7 +80,7 @@ export const HANGAR_WORKERS = 50;
 export const IDLE_INCOME_PER_SEC = 0.06;
 export const WORKER_WAGE_PER_SEC = 0.06;
 export const POPULATION_GROWTH_INTERVAL = 15.0;
-export const POPULATION_GROWTH_RATE = 0.4;
+export const POPULATION_GROWTH_RATE = 0.1;
 export const STRIKE_RESUME_BUFFER = 45;
 
 // Production & Capacities
@@ -91,7 +91,7 @@ export const DESTROYER_ORBIT_COST = 10;
 export const TUP_DURATION = 4.0;
 export const HANGAR_REGEN_DURATION = 20.0; // +100% HP in 20s
 export const DESTROYER_REGEN_DURATION = 30.0; // +100% HP in 30s
-export const DEATH_STAR_CHARGE_DURATION = 30.0;
+export const DEATH_STAR_CHARGE_DURATION = 10.0;
 export const DEATH_STAR_WEAKPOINT_CHANCE = 0.001; // 1 in 1000
 export const DEFAULT_N_RATIO = 3;
 export const MIN_N_RATIO = 1;

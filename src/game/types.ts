@@ -1,3 +1,5 @@
+export type Language = 'fr' | 'de' | 'en';
+
 export type GameModeState =
   | 'TITLE_MENU'
   | 'PLAYING'
@@ -52,6 +54,9 @@ export interface Ship {
   factoryStoredShips: number;
   factoryBayLevel: FactoryDestroyerBay;
   factoryCycleTimer: number;
+  // Built-in 100-ship hangar for Lv 8 Death Star
+  hangarShips: Ship[];
+  hangarCapacity: number;
   // Death Star planet-buster superweapon
   deathStarCharging: boolean;
   deathStarChargeTimer: number;
@@ -243,6 +248,7 @@ export interface SelectionSummary {
   deathStarCharging: boolean;
   deathStarReady: boolean;
   deathStarRemainingSec: number;
+  deathStarHangarCount: number;
   avgAttackPct: number;
   totalChevrons: number;
 }
@@ -256,6 +262,7 @@ export interface GameStats {
 }
 
 export interface HudSnapshot {
+  language: Language;
   mode: GameModeState;
   dragToolMode: DragToolMode;
   speedMultiplier: 1 | 2;

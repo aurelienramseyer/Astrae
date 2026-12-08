@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import { saveLanguage } from '../i18n';
+import { audioFX } from './AudioFX';
 import { DEFAULT_ASTEROID_COUNT } from './constants';
 import { SpaceWarScene } from './PhaserScene';
 import { SpaceWarSimulation } from './Simulation';
-import { DragToolMode, GameConfig, HudSnapshot } from './types';
+import { DragToolMode, GameConfig, HudSnapshot, Language } from './types';
 
 export class GameController {
   public sim: SpaceWarSimulation;
@@ -38,8 +40,15 @@ export class GameController {
   }
 
   public startNewGame(config: GameConfig) {
+    audioFX.startMusic();
     this.sim.resetWorld(config, 'PLAYING');
     this.scene.resetCameraToOverview();
+    this.emitHud();
+  }
+
+  public setLanguage(lang: Language) {
+    saveLanguage(lang);
+    this.sim.setLanguage(lang);
     this.emitHud();
   }
 
@@ -96,6 +105,11 @@ export class GameController {
 
   public triggerDeathStarCharge(shipId: string) {
     this.sim.triggerDeathStarCharge(shipId);
+    this.emitHud();
+  }
+
+  public deployDeathStarHangar(shipId: string) {
+    this.sim.deployDeathStarHangar(shipId);
     this.emitHud();
   }
 
