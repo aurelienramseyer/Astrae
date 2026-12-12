@@ -85,6 +85,8 @@ export const STRIKE_RESUME_BUFFER = 45;
 
 // Production & Capacities
 export const FACTORY_CYCLE_DURATION = 2.8;
+export const DESTROYER_FACTORY_CYCLE_DURATION = 2.0;
+export const FACTORY_TRANSFORM_THRESHOLD = 16;
 export const HANGAR_CAPACITY = 100;
 export const ORBITAL_CAPACITY = 200;
 export const DESTROYER_ORBIT_COST = 10;
@@ -92,24 +94,25 @@ export const TUP_DURATION = 4.0;
 export const HANGAR_REGEN_DURATION = 20.0; // +100% HP in 20s
 export const DESTROYER_REGEN_DURATION = 30.0; // +100% HP in 30s
 export const DEATH_STAR_CHARGE_DURATION = 10.0;
+export const DEATH_STAR_FIRE_RANGE_OFFSET = 235; // orbitZoneRadius + 235 = 345 px
 export const DEATH_STAR_WEAKPOINT_CHANCE = 0.001; // 1 in 1000
 export const DEFAULT_N_RATIO = 3;
 export const MIN_N_RATIO = 1;
 export const MAX_N_RATIO = 50;
 
 // Combat & Movement
-export const BASE_SHIP_SPEED = 98;
+export const BASE_SHIP_SPEED = 100;
 export const BASE_SHIP_ATTACK = 10;
 export const BASE_SHIP_HP = 32;
 export const STANDARD_RANGE = 76;
 export const STANDARD_FIRE_COOLDOWN = 0.75;
 
 // Destroyer Level 0 base stats (slower than standard ships)
-export const DESTROYER_BASE_SPEED = 52;
-export const DESTROYER_BASE_ATTACK = 28;
+export const DESTROYER_BASE_SPEED = 50;
+export const DESTROYER_BASE_ATTACK = 36;
 export const DESTROYER_BASE_HP = 260;
 export const PLANET_SHIELD_MAX_HP = DESTROYER_BASE_HP * 5;
-export const DESTROYER_BASE_PROD_COOLDOWN = 4.2;
+export const DESTROYER_BASE_PROD_COOLDOWN = 3.0;
 export const DESTROYER_RANGE = 104;
 export const DESTROYER_FIRE_COOLDOWN = 0.65;
 

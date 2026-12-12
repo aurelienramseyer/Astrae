@@ -240,7 +240,7 @@ const FR: Translations = {
   asteroidsInSystem: 'Astéroïdes dans le système',
   rulesDestroyersTitle: 'Destroyers :',
   rulesDestroyersBody:
-    "évoluent jusqu'au Niv. 8 (Usine orbitale & Étoile de la mort).",
+    "évoluent jusqu'au Niv. 7 (Usine orbitale & Étoile de la mort).",
   rulesHangarsTitle: 'Hangars :',
   rulesHangarsBody: 'régénèrent (+100%/20s) et améliorent (+10 % / Tup 4s).',
   rulesDefenseTitle: 'Défense & Risques :',
@@ -299,7 +299,8 @@ const FR: Translations = {
   defeatTitle: 'Défaite',
   victoryBody:
     'Toutes les planètes sont conquises et tous les vaisseaux adverses ont été détruits.',
-  defeatBody: 'Votre dernière planète a été conquise par les forces adverses.',
+  defeatBody:
+    'Toutes vos planètes et tous vos vaisseaux ont été éliminés par les forces adverses.',
   campaignDuration: 'Durée de campagne',
   planetsCaptured: 'Planètes conquises',
   shipsDestroyed: 'Vaisseaux détruits',
@@ -366,12 +367,12 @@ const FR: Translations = {
   helpPcCmd4Title: 'Déplacer la vue :',
   helpPcCmd4Body:
     'clic droit glissé (ou Alt + glisser) à tout moment, mode Caméra (M / Tab) pour déplacer au clic gauche, ou ZQSD / Flèches · Molette : zoom · 1–6 / H / 0 : centrer sur planète / vue système.',
-  helpDestroyersTitle: 'Usines, Destroyers (0–8) & Étoile de la mort',
+  helpDestroyersTitle: 'Usines, Destroyers (0–7) & Étoile de la mort',
   helpDestroyersBody:
-    "À 32 vaisseaux, une usine peut forger un Destroyer (Niv. 0) et l'améliorer : Niv. 1 régénère (+100 % / 30 s), Niv. 2 orangé (+50 % vit., +25 % vie), Niv. 3 argenté (+100 % prod., +50 % atq.), Niv. 4 doré + 1 cercle (bouclier), Niv. 5 doré + 3 cercles (+100 % partout), Niv. 6 invisible hors combat, Niv. 7 Usine à destroyer orbitale (ronde argentée, fixe, produit jusqu'au Niv. 6), Niv. 8 Étoile de la mort (ronde dorée, mobile, production 2x, hangar intégré de 100 vaisseaux). Double-cliquez hors orbite amie pour charger 10 s son tir destructeur de planète (éclats en astéroïdes et comètes) ; 1/1000 chance de toucher son point faible (★ +400 % atq/vie et +1 upgrade à l'équipe).",
+    "À 16 vaisseaux, une usine peut forger un Destroyer (Niv. 0) et l'améliorer : Niv. 1 orangé (+50 % vit., +25 % vie, régénère), Niv. 2 argenté (+50 % atq., prod. 2,1 s), Niv. 3 doré + 1 cercle (bouclier), Niv. 4 doré + 3 cercles (vit. 100, ×2 atq./vie/bouclier/cadence), Niv. 5 invisible hors combat (produits à 1 chevron), Niv. 6 Usine à destroyer orbitale (ronde argentée, fixe, cycle 2 s, jusqu'au Niv. 5), Niv. 7 Étoile de la mort (ronde dorée, mobile, production 2x, hangar intégré de 100 vaisseaux). Double-cliquez hors orbite amie pour charger 10 s son tir destructeur de planète (éclats en astéroïdes et comètes) ; 1/1000 chance de toucher son point faible (★ +400 % atq/vie et +1 upgrade à l'équipe).",
   helpHangarsTitle: 'Hangars, Chevrons & Primes',
   helpHangarsBody:
-    "Les vaisseaux en hangar régénèrent (+100 % en 20 s) et gagnent +10 % à une stat toutes les 4 s (Tup). Au combat : +25 % d'attaque par élimination (chevrons à 200/300/400 %) et primes de 1, 4, 10, 25 pièces (100 Destroyer, 400 Usine orbitale, 2000 Étoile de la mort).",
+    "Les vaisseaux en hangar régénèrent (+100 % en 20 s) et gagnent +10 % à une stat toutes les 4 s (Tup). Au combat : +25 % d'attaque et +5 % PV max par élimination (chevrons à 200/300/400 %) et primes de 1, 4, 10, 25 pièces (100 Destroyer, 400 Usine orbitale, 2000 Étoile de la mort).",
   helpEconomyTitle: 'Économie, Vente & Bouclier planétaire',
   helpEconomyBody:
     "Votre trésorerie est répartie à parts égales entre toutes vos planètes (perdre 1 planète sur k transfère 1/k du trésor). Toutes les 15 s, les habitants sans emploi augmentent de +10 % (les travailleurs n'augmentent pas). Vous pouvez vendre usines et hangars à 50 % du prix et activer un bouclier planétaire (1000 pièces, 5× la vie d'un Destroyer Niv. 0) : l'ennemi doit le détruire après l'orbite pour conquérir la planète, et il élimine les comètes en perdant 50 % de ses PV.",
@@ -463,7 +464,7 @@ const EN: Translations = {
   asteroidsInSystem: 'Asteroids in the system',
   rulesDestroyersTitle: 'Destroyers:',
   rulesDestroyersBody:
-    'upgrade up to Lv. 8 (Orbital Factory & Death Star).',
+    'upgrade up to Lv. 7 (Orbital Factory & Death Star).',
   rulesHangarsTitle: 'Hangars:',
   rulesHangarsBody: 'regenerate (+100%/20s) and upgrade (+10% / Tup 4s).',
   rulesDefenseTitle: 'Defense & Hazards:',
@@ -522,7 +523,8 @@ const EN: Translations = {
   defeatTitle: 'Defeat',
   victoryBody:
     'All planets have been conquered and all enemy ships have been destroyed.',
-  defeatBody: 'Your last planet has fallen to enemy forces.',
+  defeatBody:
+    'All of your planets and remaining ships have been eliminated by enemy forces.',
   campaignDuration: 'Campaign duration',
   planetsCaptured: 'Planets conquered',
   shipsDestroyed: 'Ships destroyed',
@@ -588,12 +590,12 @@ const EN: Translations = {
   helpPcCmd4Title: 'Pan & Camera:',
   helpPcCmd4Body:
     'right-drag (or Alt + drag) anytime, switch to Camera Mode (M / Tab) for left-drag pan, or WASD / Arrows · Wheel: zoom · 1–6 / H / 0: focus planet / overview.',
-  helpDestroyersTitle: 'Factories, Destroyers (0–8) & Death Star',
+  helpDestroyersTitle: 'Factories, Destroyers (0–7) & Death Star',
   helpDestroyersBody:
-    'At 32 ships, a factory can forge a Destroyer (Lv. 0) and upgrade it: Lv. 1 regenerates (+100% / 30s), Lv. 2 orange (+50% spd, +25% HP), Lv. 3 silver (+100% prod, +50% atk), Lv. 4 gold + 1 ring (shield), Lv. 5 gold + 3 rings (+100% all stats), Lv. 6 cloaked out of range, Lv. 7 Orbital Destroyer Factory (round silver, immobile, builds up to Lv. 6), Lv. 8 Death Star (round gold, mobile, 2x factory speed, built-in 100-ship hangar). Double-click outside friendly orbit for a 10s charge to obliterate a planet (shatters into asteroids & comets); enemy shots have a 1/1000 chance to hit its weak point (★ +400% atk/HP + free team upgrade).',
+    'At 16 ships, a factory can forge a Destroyer (Lv. 0) and upgrade it: Lv. 1 orange (+50% spd, +25% HP, regenerates), Lv. 2 silver (+50% atk, 2.1s prod), Lv. 3 gold + 1 ring (shield), Lv. 4 gold + 3 rings (spd 100, 2× atk/HP/shield/rate), Lv. 5 cloaked out of range (spawns 1-chevron ships), Lv. 6 Orbital Destroyer Factory (round silver, immobile, 2s cycle, builds up to Lv. 5), Lv. 7 Death Star (round gold, mobile, 2x factory speed, built-in 100-ship hangar). Double-click outside friendly orbit for a 10s charge to obliterate a planet (shatters into asteroids & comets); enemy shots have a 1/1000 chance to hit its weak point (★ +400% atk/HP + free team upgrade).',
   helpHangarsTitle: 'Hangars, Chevrons & Bounties',
   helpHangarsBody:
-    'Docked ships heal (+100% in 20s) and gain +10% to a stat every 4s (Tup). In combat: +25% attack per kill (yellow chevrons at 200/300/400%) and bounties of 1, 4, 10, 25 coins (100 Destroyer, 400 Orbital Factory, 2000 Death Star).',
+    'Docked ships heal (+100% in 20s) and gain +10% to a stat every 4s (Tup). In combat: +25% attack and +5% max HP per kill (yellow chevrons at 200/300/400%) and bounties of 1, 4, 10, 25 coins (100 Destroyer, 400 Orbital Factory, 2000 Death Star).',
   helpEconomyTitle: 'Economy, Selling & Planetary Shield',
   helpEconomyBody:
     'Your treasury is split equally across your planets (losing 1 of k planets transfers 1/k of your coins). Every 15s, non-working citizens grow by +10% (workers do not grow). Sell factories/hangars for 50% refund or buy a planetary shield (1000 coins, 5× Lv. 0 Destroyer HP): enemies must break it after clearing orbit, and it destroys incoming comets for 50% shield HP.',
@@ -683,7 +685,7 @@ const DE: Translations = {
   asteroidsInSystem: 'Asteroiden im System',
   rulesDestroyersTitle: 'Zerstörer:',
   rulesDestroyersBody:
-    'entwickeln sich bis St. 8 (Orbitale Fabrik & Todesstern).',
+    'entwickeln sich bis St. 7 (Orbitale Fabrik & Todesstern).',
   rulesHangarsTitle: 'Hangars:',
   rulesHangarsBody: 'regenerieren (+100%/20s) und verbessern (+10 % / Tup 4s).',
   rulesDefenseTitle: 'Verteidigung & Gefahren:',
@@ -743,7 +745,8 @@ const DE: Translations = {
   defeatTitle: 'Niederlage',
   victoryBody:
     'Alle Planeten wurden erobert und alle feindlichen Schiffe zerstört.',
-  defeatBody: 'Dein letzter Planet wurde von feindlichen Truppen erobert.',
+  defeatBody:
+    'Alle deine Planeten und verbleibenden Schiffe wurden von feindlichen Streitkräften vernichtet.',
   campaignDuration: 'Kampagnendauer',
   planetsCaptured: 'Eroberte Planeten',
   shipsDestroyed: 'Zerstörte Schiffe',
@@ -809,12 +812,12 @@ const DE: Translations = {
   helpPcCmd4Title: 'Ansicht bewegen:',
   helpPcCmd4Body:
     'jederzeit Rechtsklick-Ziehen (oder Alt + Ziehen), Kamera-Modus (M / Tab) für Links-Ziehen oder WASD / Pfeile · Mausrad: Zoom · 1–6 / H / 0: Fokus.',
-  helpDestroyersTitle: 'Fabriken, Zerstörer (0–8) & Todesstern',
+  helpDestroyersTitle: 'Fabriken, Zerstörer (0–7) & Todesstern',
   helpDestroyersBody:
-    'Ab 32 Schiffen kann eine Fabrik einen Zerstörer (St. 0) bauen und verbessern: St. 1 Regeneration (+100 % / 30 s), St. 2 orange (+50 % Tempo, +25 % LP), St. 3 silbern (+100 % Prod., +50 % Ang.), St. 4 golden + 1 Ring (Schild), St. 5 golden + 3 Ringe (+100 % überall), St. 6 unsichtbar außerhalb Kampf, St. 7 Orbitale Zerstörerfabrik (rund, silbern, stationär, baut bis St. 6), St. 8 Todesstern (rund, golden, mobil, 2× Prod.-Tempo, integrierter 100-Schiff-Hangar). Doppelklick außerhalb befreundeter Orbits lädt 10 s den Planetenzerstörer (zerbricht in Asteroiden & Kometen); 1/1000 Chance auf Schwachpunkt (★ +400 % Ang./LP + Team-Upgrade).',
+    'Ab 16 Schiffen kann eine Fabrik einen Zerstörer (St. 0) bauen und verbessern: St. 1 orange (+50 % Tempo, +25 % LP, Regeneration), St. 2 silbern (+50 % Ang., 2,1s Prod.), St. 3 golden + 1 Ring (Schild), St. 4 golden + 3 Ringe (Tempo 100, 2× Ang./LP/Schild/Rate), St. 5 unsichtbar außerhalb Kampf (produziert 1-Chevron-Schiffe), St. 6 Orbitale Zerstörerfabrik (rund, silbern, stationär, 2s Zyklus, baut bis St. 5), St. 7 Todesstern (rund, golden, mobil, 2× Prod.-Tempo, integrierter 100-Schiff-Hangar). Doppelklick außerhalb befreundeter Orbits lädt 10 s den Planetenzerstörer (zerbricht in Asteroiden & Kometen); 1/1000 Chance auf Schwachpunkt (★ +400 % Ang./LP + Team-Upgrade).',
   helpHangarsTitle: 'Hangars, Chevrons & Kopfgelder',
   helpHangarsBody:
-    'Schiffe im Hangar regenerieren (+100 % in 20 s) und erhalten alle 4 s (Tup) +10 % auf ein Attribut. Im Kampf: +25 % Angriff pro Abschuss (gelbe Chevrons bei 200/300/400 %) und Prämien von 1, 4, 10, 25 Münzen (100 Zerstörer, 400 Orbitale Fabrik, 2000 Todesstern).',
+    'Schiffe im Hangar regenerieren (+100 % in 20 s) und erhalten alle 4 s (Tup) +10 % auf ein Attribut. Im Kampf: +25 % Angriff und +5 % max. LP pro Abschuss (gelbe Chevrons bei 200/300/400 %) und Prämien von 1, 4, 10, 25 Münzen (100 Zerstörer, 400 Orbitale Fabrik, 2000 Todesstern).',
   helpEconomyTitle: 'Wirtschaft, Verkauf & Planetarer Schild',
   helpEconomyBody:
     'Die Kasse wird gleichmäßig auf alle eigenen Planeten verteilt (Verlust von 1 von k Planeten überträgt 1/k). Alle 15 s wächst die nicht arbeitende Bevölkerung um +10 % (Arbeiter wachsen nicht). Gebäude sind zu 50 % verkaufbar; der Planetare Schild (1000 M., 5× Zerstörer St. 0 LP) muss nach dem Orbit zerstört werden und blockt Kometen für 50 % Schild-LP.',

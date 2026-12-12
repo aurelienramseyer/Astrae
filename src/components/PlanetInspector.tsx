@@ -622,9 +622,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   {f.onStrike
                     ? tr.strikeShort
                     : f.destroyerLevel >= 0
-                    ? f.destroyerLevel === 8
+                    ? f.destroyerLevel === 7
                       ? 'EM'
-                      : f.destroyerLevel === 7
+                      : f.destroyerLevel === 6
                       ? 'UD'
                       : `D${f.destroyerLevel}`
                     : `x${f.storedShips}`}

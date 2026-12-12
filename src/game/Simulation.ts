@@ -10,6 +10,7 @@ import {
   BOUNTY_DESTROYER,
   BOUNTY_DESTROYER_FACTORY,
   DEATH_STAR_CHARGE_DURATION,
+  DEATH_STAR_FIRE_RANGE_OFFSET,
   DEATH_STAR_WEAKPOINT_CHANCE,
   DEFAULT_ASTEROID_COUNT,
   DEFAULT_N_RATIO,
@@ -17,6 +18,7 @@ import {
   DESTROYER_BASE_HP,
   DESTROYER_BASE_PROD_COOLDOWN,
   DESTROYER_BASE_SPEED,
+  DESTROYER_FACTORY_CYCLE_DURATION,
   DESTROYER_FIRE_COOLDOWN,
   DESTROYER_ORBIT_COST,
   DESTROYER_RANGE,
@@ -24,6 +26,7 @@ import {
   FACTIONS,
   FACTORY_COST,
   FACTORY_CYCLE_DURATION,
+  FACTORY_TRANSFORM_THRESHOLD,
   FACTORY_WORKERS,
   FIRST_ORBIT_RADIUS,
   HANGAR_CAPACITY,
@@ -399,16 +402,6 @@ export class SpaceWarSimulation {
     };
   }
 
-  private getLv5DestroyerStats() {
-    // Lv 0 -> Lv 1 (regen) -> Lv 2 (+50% spd, +25% hp) -> Lv 3 (+100% prod, +50% atk)
-    // -> Lv 4 (shield) -> Lv 5 (+100% all stats vs Lv 4)
-    const speed = DESTROYER_BASE_SPEED * 1.5 * 2;
-    const hp = DESTROYER_BASE_HP * 1.25 * 2;
-    const attack = DESTROYER_BASE_ATTACK * 1.5 * 2;
-    const prodCooldown = DESTROYER_BASE_PROD_COOLDOWN * 0.5 * 0.5;
-    return { speed, hp, attack, prodCooldown };
-  }
-
   private createDestroyer(ownerId: FactionId, level: DestroyerLevel): Ship {
     let speed = DESTROYER_BASE_SPEED;
     let hp = DESTROYER_BASE_HP;
@@ -416,40 +409,47 @@ export class SpaceWarSimulation {
     let prodCooldown = DESTROYER_BASE_PROD_COOLDOWN;
     let shield = 0;
 
-    const isDestroyerFactory = level === 7;
-    const isDeathStar = level === 8;
+    const isDestroyerFactory = level === 6;
+    const isDeathStar = level === 7;
 
-    if (isDestroyerFactory || isDeathStar) {
-      const lv5 = this.getLv5DestroyerStats();
-      hp = lv5.hp;
-      attack = lv5.attack;
-      speed = isDeathStar ? lv5.speed : 0;
-      prodCooldown = lv5.prodCooldown;
-      shield = 0;
+    if (isDestroyerFactory) {
+      // Lv 6: Usine à destroyer (fixed orbital factory, builds up to Lv 5)
+      speed = 0;
+      attack = 200;
+      hp = 3000;
+      shield = 1500;
+      prodCooldown = 0;
+    } else if (isDeathStar) {
+      // Lv 7: Étoile de la mort (same transit speed as standard ships: 100 px/s)
+      speed = BASE_SHIP_SPEED;
+      attack = 200;
+      hp = 6000;
+      shield = 3000;
+      prodCooldown = 0;
     } else {
-      // Lv 0..6 cumulative upgrades:
-      // Lv 1: regen (+100% HP in 30s)
+      // Lv 0..5 cumulative upgrades:
+      if (level >= 1) {
+        // Lv 1 (Orangé): +50% speed, +25% HP + self-regeneration
+        speed *= 1.5; // 75
+        hp *= 1.25; // 325
+      }
       if (level >= 2) {
-        // +50% speed, +25% HP vs Lv 1 (Orangé)
-        speed *= 1.5;
-        hp *= 1.25;
+        // Lv 2 (Argenté): +50% attack, 2.10s small-ship production
+        attack *= 1.5; // 54
+        prodCooldown = 2.1;
       }
       if (level >= 3) {
-        // +100% production speed, +50% attack vs Lv 2 (Argenté)
-        prodCooldown *= 0.5;
-        attack *= 1.5;
-      }
-      if (level >= 4) {
-        // +100% defense (protective shield) vs Lv 3 (Doré + 1 cercle)
+        // Lv 3 (Doré + 1 cercle): protective shield (325)
         shield = hp;
       }
-      if (level >= 5) {
-        // +100% on ALL stats vs Lv 4 (Doré + 3 cercles)
-        speed *= 2;
-        hp *= 2;
-        attack *= 2;
-        shield *= 2;
-        prodCooldown *= 0.5;
+      if (level >= 4) {
+        // Lv 4 (Doré + 3 cercles) & Lv 5 (cloaked + 1-chevron spawns):
+        // speed 100, 2x attack/HP/shield/prod rate
+        speed = 100;
+        hp *= 2; // 650
+        attack *= 2; // 108
+        shield *= 2; // 650
+        prodCooldown *= 0.5; // 1.05
       }
     }
 
@@ -514,8 +514,8 @@ export class SpaceWarSimulation {
 
   public isShipVisibleToFaction(ship: Ship, viewerFactionId: FactionId): boolean {
     if (ship.ownerId === viewerFactionId) return true;
-    // Level 6 Destroyer is invisible unless within enemy combat distance (+15%)
-    if (ship.isDestroyer && ship.destroyerLevel === 6) {
+    // Level 5 Destroyer is invisible unless within enemy combat distance (+15%)
+    if (ship.isDestroyer && ship.destroyerLevel === 5) {
       for (const other of this.spaceShips) {
         if (other.ownerId !== viewerFactionId) continue;
         const enemyRange = other.isDestroyer ? DESTROYER_RANGE : STANDARD_RANGE;
@@ -1221,12 +1221,12 @@ export class SpaceWarSimulation {
         if (fac.cycleTimer < FACTORY_CYCLE_DURATION) continue;
         fac.cycleTimer -= FACTORY_CYCLE_DURATION;
 
-        // Destroyer inside factory bay (levels 0..8)
+        // Destroyer inside factory bay (levels 0..7)
         const dLvl = fac.destroyerLevel;
         if (dLvl !== -1) {
-          if (dLvl === 8) {
-            // Level 8 (Étoile de la mort) is max level -> 100% launch to orbit
-            const d = this.createDestroyer(planet.ownerId, 8);
+          if (dLvl === 7) {
+            // Level 7 (Étoile de la mort) is max level -> 100% launch to orbit
+            const d = this.createDestroyer(planet.ownerId, 7);
             this.sendToOrbitOrOverflowAttack(d, planet);
             fac.destroyerLevel = -1;
             if (planet.ownerId === 'PLAYER') {
@@ -1238,7 +1238,7 @@ export class SpaceWarSimulation {
               const d = this.createDestroyer(planet.ownerId, dLvl);
               this.sendToOrbitOrOverflowAttack(d, planet);
               fac.destroyerLevel = -1;
-              if (planet.ownerId === 'PLAYER' && dLvl === 7) {
+              if (planet.ownerId === 'PLAYER' && dLvl === 6) {
                 this.showToast(this.tr.toastDestroyerFactoryDeployed(planet.name));
               }
             } else {
@@ -1251,8 +1251,8 @@ export class SpaceWarSimulation {
         // Standard ship bay
         if (fac.storedShips === 0) {
           fac.storedShips = 1;
-        } else if (fac.storedShips >= 32) {
-          // 50% send all 32 to hangar, 50% transform into Destroyer Level 0
+        } else if (fac.storedShips >= FACTORY_TRANSFORM_THRESHOLD) {
+          // 50% send all 16 to hangar, 50% transform into Destroyer Level 0
           if (Math.random() < 0.5) {
             this.dispatchFactoryShips(planet, fac);
             fac.storedShips = 0;
@@ -1264,12 +1264,15 @@ export class SpaceWarSimulation {
             }
           }
         } else {
-          // 50% send to nearest hangar, 50% multiply by 2 (max 32)
+          // 50% send to nearest hangar, 50% multiply by 2 (max 16)
           if (Math.random() < 0.5) {
             this.dispatchFactoryShips(planet, fac);
             fac.storedShips = 0;
           } else {
-            fac.storedShips = Math.min(32, fac.storedShips * 2);
+            fac.storedShips = Math.min(
+              FACTORY_TRANSFORM_THRESHOLD,
+              fac.storedShips * 2
+            );
           }
         }
       }
@@ -1320,17 +1323,20 @@ export class SpaceWarSimulation {
   }
 
   private applyRandomUpgradeToShip(ship: Ship) {
-    const statsList: UpgradeStat[] = ['speed', 'attack', 'hp'];
+    const statsList: UpgradeStat[] =
+      ship.isDeathStar || ship.isDestroyerFactory
+        ? ['attack', 'hp']
+        : ['speed', 'attack', 'hp'];
     let chosen: UpgradeStat;
-    if (!ship.lastUpgradeStat) {
-      chosen = statsList[Math.floor(Math.random() * 3)];
+    if (!ship.lastUpgradeStat || !statsList.includes(ship.lastUpgradeStat)) {
+      chosen = statsList[Math.floor(Math.random() * statsList.length)];
     } else {
       const r = Math.random();
       if (r < 0.5) {
         chosen = ship.lastUpgradeStat;
       } else {
         const others = statsList.filter((st) => st !== ship.lastUpgradeStat);
-        chosen = r < 0.75 ? others[0] : others[1];
+        chosen = others.length === 1 ? others[0] : r < 0.75 ? others[0] : others[1];
       }
     }
     if (chosen === 'speed') {
@@ -1423,16 +1429,16 @@ export class SpaceWarSimulation {
         );
       }
 
-      // Lv 7 (Usine à destroyer): produces destroyers starting at Lv 0, capped at Lv 6
+      // Lv 6 (Usine à destroyer): cycle 2s, produces destroyers starting at Lv 0, capped at Lv 5
       if (ship.isDestroyerFactory) {
         ship.factoryCycleTimer += dt;
-        while (ship.factoryCycleTimer >= FACTORY_CYCLE_DURATION) {
-          ship.factoryCycleTimer -= FACTORY_CYCLE_DURATION;
+        while (ship.factoryCycleTimer >= DESTROYER_FACTORY_CYCLE_DURATION) {
+          ship.factoryCycleTimer -= DESTROYER_FACTORY_CYCLE_DURATION;
           const bay = ship.factoryBayLevel;
           if (bay === -1) {
             ship.factoryBayLevel = 0;
-          } else if (bay >= 6 || Math.random() < 0.5) {
-            const levelToSpawn = Math.min(6, bay) as DestroyerLevel;
+          } else if (bay >= 5 || Math.random() < 0.5) {
+            const levelToSpawn = Math.min(5, bay) as DestroyerLevel;
             const child = this.createDestroyer(ship.ownerId, levelToSpawn);
             const p = ship.planetId ? planetMap.get(ship.planetId) : undefined;
             if (p) spawned.push({ ship: child, planet: p });
@@ -1445,14 +1451,14 @@ export class SpaceWarSimulation {
         continue;
       }
 
-      // Lv 8 (Étoile de la mort): 2x standard factory process + built-in 100-ship hangar
+      // Lv 7 (Étoile de la mort): 2x standard factory process + built-in 100-ship hangar
       if (ship.isDeathStar) {
         ship.factoryCycleTimer += dt * 2;
         while (ship.factoryCycleTimer >= FACTORY_CYCLE_DURATION) {
           ship.factoryCycleTimer -= FACTORY_CYCLE_DURATION;
           const bay = ship.factoryBayLevel;
           if (bay !== -1) {
-            if (bay === 8 || Math.random() < 0.5) {
+            if (bay === 7 || Math.random() < 0.5) {
               const child = this.createDestroyer(ship.ownerId, bay);
               const p =
                 ship.location === 'ORBIT' && ship.planetId
@@ -1466,7 +1472,7 @@ export class SpaceWarSimulation {
             }
           } else if (ship.factoryStoredShips === 0) {
             ship.factoryStoredShips = 1;
-          } else if (ship.factoryStoredShips >= 32) {
+          } else if (ship.factoryStoredShips >= FACTORY_TRANSFORM_THRESHOLD) {
             if (Math.random() < 0.5) {
               storeOrLaunchFromDeathStar(ship, ship.factoryStoredShips);
               ship.factoryStoredShips = 0;
@@ -1479,18 +1485,26 @@ export class SpaceWarSimulation {
               storeOrLaunchFromDeathStar(ship, ship.factoryStoredShips);
               ship.factoryStoredShips = 0;
             } else {
-              ship.factoryStoredShips = Math.min(32, ship.factoryStoredShips * 2);
+              ship.factoryStoredShips = Math.min(
+                FACTORY_TRANSFORM_THRESHOLD,
+                ship.factoryStoredShips * 2
+              );
             }
           }
         }
         continue;
       }
 
-      // Lv 0..6 Destroyers produce standard small ships regularly
+      // Lv 0..5 Destroyers produce standard small ships regularly
       ship.productionTimer += dt;
       while (ship.productionTimer >= ship.productionCooldown) {
         ship.productionTimer -= ship.productionCooldown;
         const child = this.createStandardShip(ship.ownerId);
+        // Lv 5 produces small ships with 1 chevron (+100% attack -> 200%)
+        if (ship.destroyerLevel === 5) {
+          child.attack = child.baseAttack * 2;
+          child.chevrons = 1;
+        }
         if (ship.location === 'ORBIT' && ship.planetId) {
           const p = planetMap.get(ship.planetId);
           if (p) {
@@ -1583,7 +1597,8 @@ export class SpaceWarSimulation {
           );
           if (
             tp &&
-            Math.hypot(tp.x - ship.x, tp.y - ship.y) <= tp.orbitZoneRadius + 135
+            Math.hypot(tp.x - ship.x, tp.y - ship.y) <=
+              tp.orbitZoneRadius + DEATH_STAR_FIRE_RANGE_OFFSET
           ) {
             target = tp;
           }
@@ -1593,7 +1608,7 @@ export class SpaceWarSimulation {
             if (p.ownerId === ship.ownerId) continue;
             if (
               Math.hypot(p.x - ship.x, p.y - ship.y) <=
-              p.orbitZoneRadius + 135
+              p.orbitZoneRadius + DEATH_STAR_FIRE_RANGE_OFFSET
             ) {
               target = p;
               break;
@@ -2097,8 +2112,11 @@ export class SpaceWarSimulation {
           // Special weak-point destruction effects & rewards
           this.handleDeathStarWeakPointKill(attacker, bestTarget);
         } else {
-          // Standard kill: +25% attack to killer
+          // Standard kill: +25% base attack & +5% base max HP to killer
           attacker.attack += attacker.baseAttack * 0.25;
+          const hpBonus = attacker.baseMaxHp * 0.05;
+          attacker.maxHp += hpBonus;
+          attacker.hp = Math.min(attacker.maxHp, attacker.hp + hpBonus);
           attacker.chevrons = this.computeChevrons(attacker);
         }
 
@@ -2798,15 +2816,18 @@ export class SpaceWarSimulation {
 
   private checkWinLoss() {
     const playerPlanets = this.planets.filter((p) => p.ownerId === 'PLAYER');
-    if (playerPlanets.length === 0) {
+    const hasPlayerShips = this.spaceShips.some((s) => s.ownerId === 'PLAYER');
+    const hasEnemyShips = this.spaceShips.some((s) => s.ownerId !== 'PLAYER');
+
+    if (playerPlanets.length === 0 && !hasPlayerShips) {
       this.mode = 'GAME_OVER';
       return;
     }
-    const hasEnemyShips = this.spaceShips.some((s) => s.ownerId !== 'PLAYER');
+
     if (
-      this.planets.length > 0 &&
-      playerPlanets.length === this.planets.length &&
-      !hasEnemyShips
+      !hasEnemyShips &&
+      ((this.planets.length > 0 && playerPlanets.length === this.planets.length) ||
+        (this.planets.length === 0 && hasPlayerShips))
     ) {
       this.mode = 'VICTORY';
     }

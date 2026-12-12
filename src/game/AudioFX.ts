@@ -30,7 +30,7 @@ class SoundEngine {
     if (!this.musicGain) {
       this.musicGain = ctx.createGain();
       // Deliberately kept light & quieter than sound effects
-      this.musicGain.gain.setValueAtTime(0.028, ctx.currentTime);
+      this.musicGain.gain.setValueAtTime(0.032, ctx.currentTime);
       this.musicGain.connect(ctx.destination);
     }
     return this.musicGain;
@@ -197,7 +197,7 @@ class SoundEngine {
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(voice === 'brass' ? 920 : 420, startTime);
 
-    const peak = voice === 'brass' ? 0.52 : 0.36;
+    const peak = voice === 'brass' ? 0.52 : 0.4;
     env.gain.setValueAtTime(0.0001, startTime);
     env.gain.linearRampToValueAtTime(peak, startTime + 0.06);
     env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);

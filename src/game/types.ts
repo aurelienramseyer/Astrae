@@ -30,7 +30,7 @@ export interface FactionMeta {
 
 export type UpgradeStat = 'speed' | 'attack' | 'hp';
 
-export type DestroyerLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type DestroyerLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type FactoryDestroyerBay = -1 | DestroyerLevel;
 
 export interface Ship {
@@ -38,8 +38,8 @@ export interface Ship {
   ownerId: FactionId;
   isDestroyer: boolean;
   destroyerLevel: DestroyerLevel;
-  isDestroyerFactory: boolean; // Level 7
-  isDeathStar: boolean; // Level 8
+  isDestroyerFactory: boolean; // Level 6
+  isDeathStar: boolean; // Level 7
   speed: number;
   attack: number;
   baseAttack: number;
@@ -50,11 +50,11 @@ export interface Ship {
   maxShield: number;
   productionCooldown: number;
   productionTimer: number;
-  // For Lv 7 (Usine à destroyer) & Lv 8 (Étoile de la mort) orbital production
+  // For Lv 6 (Usine à destroyer) & Lv 7 (Étoile de la mort) orbital production
   factoryStoredShips: number;
   factoryBayLevel: FactoryDestroyerBay;
   factoryCycleTimer: number;
-  // Built-in 100-ship hangar for Lv 8 Death Star
+  // Built-in 100-ship hangar for Lv 7 Death Star
   hangarShips: Ship[];
   hangarCapacity: number;
   // Death Star planet-buster superweapon

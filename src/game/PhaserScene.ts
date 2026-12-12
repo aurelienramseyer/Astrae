@@ -253,7 +253,21 @@ export class SpaceWarScene extends Phaser.Scene {
         this.onHudUpdate(this.sim.getHudSnapshot());
       } else if (key === 'h') {
         const home = this.sim.planets.find((p) => p.ownerId === 'PLAYER');
-        if (home) this.focusPlanet(home.id);
+        if (home) {
+          this.focusPlanet(home.id);
+        } else {
+          const firstShip = this.sim.spaceShips.find(
+            (s) => s.ownerId === 'PLAYER'
+          );
+          if (firstShip) {
+            this.cameras.main.pan(
+              firstShip.x,
+              firstShip.y,
+              260,
+              'Cubic.easeOut'
+            );
+          }
+        }
       } else if (key === '0') {
         this.resetCameraToOverview();
       } else if (key >= '1' && key <= '6') {
@@ -871,7 +885,6 @@ export class SpaceWarScene extends Phaser.Scene {
         } else if (fac.destroyerLevel >= 0) {
           const dColors = [
             '#94A3B8',
-            '#BAE6FD',
             '#FB923C',
             '#E2E8F0',
             '#FACC15',
@@ -881,9 +894,9 @@ export class SpaceWarScene extends Phaser.Scene {
             '#FACC15',
           ];
           const label =
-            fac.destroyerLevel === 8
+            fac.destroyerLevel === 7
               ? 'EM'
-              : fac.destroyerLevel === 7
+              : fac.destroyerLevel === 6
               ? 'UD'
               : `D${fac.destroyerLevel}`;
           txt.setText(label).setColor(dColors[fac.destroyerLevel] ?? '#F8FAFC');
@@ -1040,7 +1053,7 @@ export class SpaceWarScene extends Phaser.Scene {
     const sin = Math.sin(ship.angle);
     const isCloakedPlayer =
       ship.isDestroyer &&
-      ship.destroyerLevel === 6 &&
+      ship.destroyerLevel === 5 &&
       ship.ownerId === 'PLAYER';
     const baseAlpha = isCloakedPlayer ? 0.44 : 1;
 
@@ -1110,8 +1123,26 @@ export class SpaceWarScene extends Phaser.Scene {
         }
       }
 
-      if (ship.hp < ship.maxHp) {
+      // Shield bubble when shield > 0 (Death Star Lv 7)
+      if (ship.shield > 0) {
+        const sRatio = ship.shield / Math.max(1, ship.maxShield);
+        this.worldGraphics.lineStyle(1.8, 0x38bdf8, 0.35 + 0.35 * sRatio);
+        this.worldGraphics.strokeCircle(ship.x, ship.y, 20);
+      }
+
+      if (ship.hp < ship.maxHp || (ship.maxShield > 0 && ship.shield < ship.maxShield)) {
         const bw = 28;
+        if (ship.maxShield > 0 && ship.shield > 0) {
+          this.worldGraphics.fillStyle(0x0f172a, 0.85);
+          this.worldGraphics.fillRect(ship.x - bw / 2, ship.y - 29, bw, 2.5);
+          this.worldGraphics.fillStyle(0x38bdf8, 1);
+          this.worldGraphics.fillRect(
+            ship.x - bw / 2,
+            ship.y - 29,
+            bw * Math.max(0, ship.shield / ship.maxShield),
+            2.5
+          );
+        }
         this.worldGraphics.fillStyle(0x0f172a, 0.85);
         this.worldGraphics.fillRect(ship.x - bw / 2, ship.y - 24, bw, 3.5);
         this.worldGraphics.fillStyle(0x22c55e, 1);
@@ -1123,7 +1154,12 @@ export class SpaceWarScene extends Phaser.Scene {
         );
       }
     } else if (ship.isDestroyerFactory) {
-      // Lv 7: Usine à destroyer en orbite — ronde et argentée
+      // Lv 6: Usine à destroyer en orbite — ronde et argentée
+      if (ship.shield > 0) {
+        const shieldAlpha = 0.14 + 0.16 * (ship.shield / Math.max(1, ship.maxShield));
+        this.worldGraphics.fillStyle(0x38bdf8, shieldAlpha);
+        this.worldGraphics.fillCircle(ship.x, ship.y, 17);
+      }
       const bodyColor = ship.hitFlash > 0 ? 0xffffff : 0xe2e8f0;
       this.worldGraphics.fillStyle(bodyColor, 1);
       this.worldGraphics.fillCircle(ship.x, ship.y, 14);
@@ -1134,8 +1170,19 @@ export class SpaceWarScene extends Phaser.Scene {
       this.worldGraphics.fillStyle(faction.colorHex, 0.95);
       this.worldGraphics.fillCircle(ship.x, ship.y, 3.5);
 
-      if (ship.hp < ship.maxHp) {
+      if (ship.hp < ship.maxHp || (ship.maxShield > 0 && ship.shield < ship.maxShield)) {
         const bw = 24;
+        if (ship.maxShield > 0 && ship.shield > 0) {
+          this.worldGraphics.fillStyle(0x0f172a, 0.85);
+          this.worldGraphics.fillRect(ship.x - bw / 2, ship.y - 24, bw, 2.5);
+          this.worldGraphics.fillStyle(0x38bdf8, 1);
+          this.worldGraphics.fillRect(
+            ship.x - bw / 2,
+            ship.y - 24,
+            bw * Math.max(0, ship.shield / ship.maxShield),
+            2.5
+          );
+        }
         this.worldGraphics.fillStyle(0x0f172a, 0.85);
         this.worldGraphics.fillRect(ship.x - bw / 2, ship.y - 20, bw, 3);
         this.worldGraphics.fillStyle(0x22c55e, 1);
@@ -1147,31 +1194,31 @@ export class SpaceWarScene extends Phaser.Scene {
         );
       }
     } else if (ship.isDestroyer) {
-      // Destroyers Lv 0..6
+      // Destroyers Lv 0..5
       let bodyColor = faction.colorHex;
       let strokeColor = 0x050814;
       let strokeWidth = 1.6;
 
-      if (ship.destroyerLevel === 2) {
+      if (ship.destroyerLevel === 1) {
         bodyColor = 0xfb923c; // Orangé
         strokeColor = 0x7c2d12;
-      } else if (ship.destroyerLevel === 3) {
+      } else if (ship.destroyerLevel === 2) {
         bodyColor = 0xe2e8f0; // Argenté
         strokeColor = 0x475569;
         strokeWidth = 2.0;
-      } else if (ship.destroyerLevel >= 4) {
-        bodyColor = 0xfacc15; // Doré (Lv 4, 5, 6)
+      } else if (ship.destroyerLevel >= 3) {
+        bodyColor = 0xfacc15; // Doré (Lv 3, 4, 5)
         strokeColor = 0xffffff;
         strokeWidth = 2.4;
       }
 
       if (ship.hitFlash > 0) bodyColor = 0xffffff;
 
-      // Golden circles: Lv 4 has 1 golden circle, Lv 5 & 6 have 3 visible golden circles
-      if (ship.destroyerLevel === 4) {
+      // Golden circles: Lv 3 has 1 golden circle, Lv 4 & 5 have 3 visible golden circles
+      if (ship.destroyerLevel === 3) {
         this.worldGraphics.lineStyle(1.8, 0xfacc15, 0.9 * baseAlpha);
         this.worldGraphics.strokeCircle(ship.x, ship.y, 17);
-      } else if (ship.destroyerLevel >= 5) {
+      } else if (ship.destroyerLevel >= 4) {
         this.worldGraphics.lineStyle(1.5, 0xfacc15, 0.92 * baseAlpha);
         this.worldGraphics.strokeCircle(ship.x, ship.y, 15.5);
         this.worldGraphics.lineStyle(1.5, 0xfde047, 0.78 * baseAlpha);
@@ -1188,7 +1235,7 @@ export class SpaceWarScene extends Phaser.Scene {
         this.worldGraphics.fillCircle(ship.x, ship.y, 16);
       }
 
-      // Cloaked player indicator ring for Lv 6
+      // Cloaked player indicator ring for Lv 5
       if (isCloakedPlayer) {
         this.worldGraphics.lineStyle(1.3, 0x38bdf8, 0.55);
         this.worldGraphics.strokeCircle(ship.x, ship.y, 13);
