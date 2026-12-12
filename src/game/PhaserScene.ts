@@ -105,13 +105,18 @@ export class SpaceWarScene extends Phaser.Scene {
     this.input.on('pointerdown', this.handlePointerDown, this);
     this.input.on('pointermove', this.handlePointerMove, this);
     this.input.on('pointerup', this.handlePointerUp, this);
+    this.input.on('pointerupoutside', this.handlePointerUp, this);
+    this.input.on('pointercancel', this.handlePointerCancel, this);
     this.input.on('wheel', this.handleWheel, this);
 
-    // Keyboard listeners
+    // Keyboard & global pointer/touch safety listeners
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
     window.addEventListener('pointerup', this.handleWindowPointerUp);
+    window.addEventListener('pointercancel', this.handleWindowPointerCancel);
+    window.addEventListener('touchend', this.handleTouchEnd);
+    window.addEventListener('touchcancel', this.handleTouchEnd);
 
     this.events.once(Phaser.Scenes.Events.DESTROY, () => {
       this.game.canvas.removeEventListener(
@@ -126,6 +131,9 @@ export class SpaceWarScene extends Phaser.Scene {
       window.removeEventListener('keyup', this.handleKeyUp);
       window.removeEventListener('blur', this.handleWindowBlur);
       window.removeEventListener('pointerup', this.handleWindowPointerUp);
+      window.removeEventListener('pointercancel', this.handleWindowPointerCancel);
+      window.removeEventListener('touchend', this.handleTouchEnd);
+      window.removeEventListener('touchcancel', this.handleTouchEnd);
     });
 
     this.onHudUpdate(this.sim.getHudSnapshot());
@@ -142,29 +150,35 @@ export class SpaceWarScene extends Phaser.Scene {
   }
 
   private handleTouchStart = (e: TouchEvent) => {
-    if (this.sim.mode !== 'PLAYING') return;
-    if (e.touches.length >= 2) {
+    if (this.sim.mode !== 'PLAYING') {
+      this.isPinching = false;
+      return;
+    }
+    if (e.targetTouches.length >= 2) {
       e.preventDefault();
       this.isPinching = true;
       this.isPanning = false;
       this.isDraggingBox = false;
       this.panSource = null;
-      const p1 = this.getTouchCanvasPoint(e.touches[0]);
-      const p2 = this.getTouchCanvasPoint(e.touches[1]);
+      this.activePointerId = null;
+      const p1 = this.getTouchCanvasPoint(e.targetTouches[0]);
+      const p2 = this.getTouchCanvasPoint(e.targetTouches[1]);
       this.lastPinchDist = Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y));
       this.lastPinchMid = {
         x: (p1.x + p2.x) / 2,
         y: (p1.y + p2.y) / 2,
       };
+    } else if (e.touches.length <= 1 && this.isPinching) {
+      this.isPinching = false;
     }
   };
 
   private handleTouchMove = (e: TouchEvent) => {
     if (this.sim.mode !== 'PLAYING') return;
-    if (this.isPinching && e.touches.length >= 2) {
+    if (this.isPinching && e.targetTouches.length >= 2) {
       e.preventDefault();
-      const p1 = this.getTouchCanvasPoint(e.touches[0]);
-      const p2 = this.getTouchCanvasPoint(e.touches[1]);
+      const p1 = this.getTouchCanvasPoint(e.targetTouches[0]);
+      const p2 = this.getTouchCanvasPoint(e.targetTouches[1]);
       const newDist = Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y));
       const newMid = {
         x: (p1.x + p2.x) / 2,
@@ -189,12 +203,13 @@ export class SpaceWarScene extends Phaser.Scene {
   };
 
   private handleTouchEnd = (e: TouchEvent) => {
-    if (this.isPinching && e.touches.length < 2) {
+    if (this.isPinching && (e.touches.length < 2 || e.targetTouches.length < 2)) {
       this.isPinching = false;
       this.isPanning = false;
       this.isDraggingBox = false;
       this.panSource = null;
-      this.pinchCooldownUntil = performance.now() + 200;
+      this.activePointerId = null;
+      this.pinchCooldownUntil = performance.now() + 180;
     }
   };
 
@@ -261,7 +276,18 @@ export class SpaceWarScene extends Phaser.Scene {
     this.heldKeys.clear();
     this.isDraggingBox = false;
     this.isPanning = false;
+    this.isPinching = false;
     this.panSource = null;
+    this.activePointerId = null;
+    this.game.canvas.style.cursor = 'default';
+  };
+
+  private handleWindowPointerCancel = () => {
+    this.isDraggingBox = false;
+    this.isPanning = false;
+    this.isPinching = false;
+    this.panSource = null;
+    this.activePointerId = null;
     this.game.canvas.style.cursor = 'default';
   };
 
@@ -277,7 +303,9 @@ export class SpaceWarScene extends Phaser.Scene {
     }
     this.isDraggingBox = false;
     this.isPanning = false;
+    this.isPinching = false;
     this.panSource = null;
+    this.activePointerId = null;
     this.game.canvas.style.cursor = 'default';
   };
 
@@ -328,22 +356,48 @@ export class SpaceWarScene extends Phaser.Scene {
 
   private panSource: 'left' | 'other' | null = null;
   private panTotalDist = 0;
+  private activePointerId: number | null = null;
+
+  private handlePointerCancel = (pointer: Phaser.Input.Pointer) => {
+    if (this.activePointerId === null || pointer.id === this.activePointerId) {
+      this.isDraggingBox = false;
+      this.isPanning = false;
+      this.panSource = null;
+      this.activePointerId = null;
+    }
+    this.isPinching = false;
+    this.game.canvas.style.cursor = 'default';
+  };
 
   private handlePointerDown = (pointer: Phaser.Input.Pointer) => {
     if (this.sim.mode !== 'PLAYING') return;
-    if (this.isPinching || performance.now() < this.pinchCooldownUntil) return;
 
-    if (pointer.rightButtonDown() || pointer.middleButtonDown()) {
+    // Self-heal if pinch state lingered after an interrupted touch/DOM change
+    if (this.isPinching) {
+      const ev = pointer.event as TouchEvent | MouseEvent | undefined;
+      const touchCount =
+        ev && 'touches' in ev ? ev.touches.length : 0;
+      if (!pointer.wasTouch || touchCount < 2) {
+        this.isPinching = false;
+        this.pinchCooldownUntil = 0;
+      } else {
+        return;
+      }
+    }
+    if (performance.now() < this.pinchCooldownUntil) return;
+
+    if (!pointer.wasTouch && (pointer.rightButtonDown() || pointer.middleButtonDown())) {
       this.isPanning = true;
       this.panSource = 'other';
       this.panMoved = false;
       this.panTotalDist = 0;
+      this.activePointerId = pointer.id;
       this.panLastScreen = { x: pointer.x, y: pointer.y };
       this.game.canvas.style.cursor = 'grabbing';
       return;
     }
 
-    if (pointer.leftButtonDown()) {
+    if (pointer.wasTouch || pointer.leftButtonDown()) {
       const shift = Boolean(pointer.event?.shiftKey);
       const altOrCtrl = Boolean(
         pointer.event?.altKey || pointer.event?.ctrlKey
@@ -354,15 +408,19 @@ export class SpaceWarScene extends Phaser.Scene {
         ? 'PAN'
         : this.sim.dragToolMode;
 
+      this.activePointerId = pointer.id;
       if (effectiveMode === 'SELECT') {
         const w = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         this.isDraggingBox = true;
+        this.isPanning = false;
+        this.panSource = null;
         this.boxStartScreen = { x: pointer.x, y: pointer.y };
         this.boxStartWorld = { x: w.x, y: w.y };
         this.boxCurrentWorld = { x: w.x, y: w.y };
         this.game.canvas.style.cursor = 'crosshair';
       } else {
         this.isPanning = true;
+        this.isDraggingBox = false;
         this.panSource = 'left';
         this.panMoved = false;
         this.panTotalDist = 0;
@@ -374,11 +432,18 @@ export class SpaceWarScene extends Phaser.Scene {
 
   private handlePointerMove = (pointer: Phaser.Input.Pointer) => {
     if (this.isPinching || performance.now() < this.pinchCooldownUntil) return;
+    if (
+      this.activePointerId !== null &&
+      pointer.id !== this.activePointerId &&
+      (this.isPanning || this.isDraggingBox)
+    ) {
+      return;
+    }
     if (this.isPanning) {
       const dx = pointer.x - this.panLastScreen.x;
       const dy = pointer.y - this.panLastScreen.y;
       this.panTotalDist += Math.hypot(dx, dy);
-      if (this.panTotalDist > 5) this.panMoved = true;
+      if (this.panTotalDist > (pointer.wasTouch ? 10 : 5)) this.panMoved = true;
       const cam = this.cameras.main;
       cam.scrollX -= dx / cam.zoom;
       cam.scrollY -= dy / cam.zoom;
@@ -412,6 +477,14 @@ export class SpaceWarScene extends Phaser.Scene {
 
   private handlePointerUp = (pointer: Phaser.Input.Pointer) => {
     this.game.canvas.style.cursor = 'default';
+    if (
+      this.activePointerId !== null &&
+      pointer.id !== this.activePointerId
+    ) {
+      return;
+    }
+    this.activePointerId = null;
+
     if (this.isPinching || performance.now() < this.pinchCooldownUntil) {
       this.isDraggingBox = false;
       this.isPanning = false;
@@ -470,8 +543,9 @@ export class SpaceWarScene extends Phaser.Scene {
       pointer.x - this.boxStartScreen.x,
       pointer.y - this.boxStartScreen.y
     );
+    const dragThreshold = pointer.wasTouch ? 14 : 7;
 
-    if (dragDist > 7) {
+    if (dragDist > dragThreshold) {
       // Box Selection in world space
       const w1 = this.boxStartWorld;
       const w2 = cam.getWorldPoint(pointer.x, pointer.y);

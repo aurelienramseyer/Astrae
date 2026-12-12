@@ -31,6 +31,9 @@ export class GameController {
       height: container.clientHeight || window.innerHeight,
       backgroundColor: '#050814',
       antialias: true,
+      input: {
+        activePointers: 3,
+      },
       scale: {
         mode: Phaser.Scale.RESIZE,
         autoCenter: Phaser.Scale.CENTER_BOTH,

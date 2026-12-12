@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import {
   FACTORY_COST,
@@ -52,6 +52,19 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   onFocusPlanet,
 }) => {
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const prevWasPlayerRef = useRef<{ id: string; isPlayer: boolean }>({
+    id: planet.id,
+    isPlayer: planet.isPlayer,
+  });
+
+  useEffect(() => {
+    const prev = prevWasPlayerRef.current;
+    if (prev.id === planet.id && prev.isPlayer && !planet.isPlayer) {
+      setMobileExpanded(false);
+    }
+    prevWasPlayerRef.current = { id: planet.id, isPlayer: planet.isPlayer };
+  }, [planet.id, planet.isPlayer]);
+
   const tr = getTranslations(language);
 
   const idlePop = Math.max(0, planet.population - planet.workersUsed);
@@ -153,9 +166,19 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
       <div className="pointer-events-auto w-full max-h-[42vh] overflow-y-auto rounded-xl bg-[#0B1120]/95 border border-slate-700/60 p-2.5 text-slate-100 space-y-2">
         {/* Compact Header */}
         <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
+            {onPrevPlanet && (
+              <button
+                type="button"
+                onClick={onPrevPlanet}
+                className="w-7 h-7 flex items-center justify-center rounded-md bg-slate-800 text-slate-300 shrink-0 cursor-pointer"
+                aria-label={tr.prevPlanet}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
             <span
-              className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+              className="inline-block w-2.5 h-2.5 rounded-sm shrink-0 ml-0.5"
               style={{ backgroundColor: planet.ownerColorCss }}
             />
             <span className="font-display text-sm font-semibold text-white truncate">
@@ -164,6 +187,16 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             <span className="text-[11px] text-slate-400 truncate">
               · {planet.ownerName}
             </span>
+            {onNextPlanet && (
+              <button
+                type="button"
+                onClick={onNextPlanet}
+                className="w-7 h-7 flex items-center justify-center rounded-md bg-slate-800 text-slate-300 shrink-0 cursor-pointer"
+                aria-label={tr.nextPlanet}
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button

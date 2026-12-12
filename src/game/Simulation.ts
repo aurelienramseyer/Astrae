@@ -2549,6 +2549,12 @@ export class SpaceWarSimulation {
         maxTtl: 1.8,
       });
     } else if (oldOwner === 'PLAYER') {
+      if (this.selectedPlanetId === planet.id) {
+        const nextOwned = this.planets.find((p) => p.ownerId === 'PLAYER');
+        if (nextOwned) {
+          this.selectedPlanetId = nextOwned.id;
+        }
+      }
       audioFX.playCapture(false);
       this.showToast(this.tr.toastPlanetLost(planet.name));
       this.floatingLabels.push({
@@ -2901,8 +2907,10 @@ export class SpaceWarSimulation {
     let deathStarRemainingSec = 0;
     let deathStarHangarCount = 0;
 
+    const validSelectedIds = new Set<string>();
     for (const s of this.spaceShips) {
-      if (this.selectedShipIds.has(s.id)) {
+      if (s.ownerId === 'PLAYER' && this.selectedShipIds.has(s.id)) {
+        validSelectedIds.add(s.id);
         selCount++;
         if (s.isDestroyer) selDestroyers++;
         if (s.isDeathStar) {
@@ -2920,6 +2928,9 @@ export class SpaceWarSimulation {
         totalAtkPct += (s.attack / s.baseAttack) * 100;
         totalChevrons += s.chevrons;
       }
+    }
+    if (validSelectedIds.size !== this.selectedShipIds.size) {
+      this.selectedShipIds = validSelectedIds;
     }
 
     const enemySpaceShips = this.spaceShips.filter(

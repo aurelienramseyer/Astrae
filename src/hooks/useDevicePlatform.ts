@@ -5,7 +5,10 @@ export type DevicePlatform = 'mobile' | 'desktop';
 function detectIsMobile(): boolean {
   if (typeof window === 'undefined') return false;
 
+  const isIPadOS =
+    /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   const uaMobile =
+    isIPadOS ||
     /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
       navigator.userAgent
     );
