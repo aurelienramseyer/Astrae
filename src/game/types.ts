@@ -105,6 +105,12 @@ export interface Hangar {
   onStrike: boolean;
 }
 
+export interface Cannon {
+  id: string;
+  planetId: string;
+  cooldown: number;
+}
+
 export interface Planet {
   id: string;
   name: string;
@@ -123,6 +129,7 @@ export interface Planet {
   shipCounter: number;
   factories: Factory[];
   hangars: Hangar[];
+  cannons: Cannon[];
   hasShield: boolean;
   shieldHp: number;
   maxShieldHp: number;
@@ -225,6 +232,8 @@ export interface PlanetHudSummary {
   maxShieldHp: number;
   underAttack: boolean;
   anyOnStrike: boolean;
+  cannonsCount: number;
+  maxBuildings: number;
   factories: {
     id: string;
     storedShips: number;

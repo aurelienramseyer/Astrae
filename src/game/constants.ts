@@ -74,9 +74,13 @@ export const STARTING_COINS = 1000;
 export const STARTING_POPULATION = 1000;
 export const FACTORY_COST = 400;
 export const HANGAR_COST = 250;
+export const CANNON_COST = 500;
 export const PLANET_SHIELD_COST = 1000;
+export const STARTING_CANNONS = 1;
+export const MAX_BUILDINGS_PER_PLANET = 20;
 export const FACTORY_WORKERS = 100;
 export const HANGAR_WORKERS = 50;
+export const CANNON_WORKERS = 0;
 export const IDLE_INCOME_PER_SEC = 0.06;
 export const WORKER_WAGE_PER_SEC = 0.06;
 export const POPULATION_GROWTH_INTERVAL = 15.0;
@@ -107,11 +111,16 @@ export const BASE_SHIP_HP = 32;
 export const STANDARD_RANGE = 76;
 export const STANDARD_FIRE_COOLDOWN = 0.75;
 
+// Planetary Cannons
+export const CANNON_ATTACK = 36;
+export const CANNON_RANGE = 20; // effective perimeter offset beyond orbitZoneRadius
+export const CANNON_FIRE_COOLDOWN = 1.0;
+
 // Destroyer Level 0 base stats (slower than standard ships)
 export const DESTROYER_BASE_SPEED = 50;
 export const DESTROYER_BASE_ATTACK = 36;
 export const DESTROYER_BASE_HP = 260;
-export const PLANET_SHIELD_MAX_HP = DESTROYER_BASE_HP * 5;
+export const PLANET_SHIELD_MAX_HP = 3000;
 export const DESTROYER_BASE_PROD_COOLDOWN = 3.0;
 export const DESTROYER_RANGE = 104;
 export const DESTROYER_FIRE_COOLDOWN = 0.65;

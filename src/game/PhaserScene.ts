@@ -827,6 +827,22 @@ export class SpaceWarScene extends Phaser.Scene {
       this.worldGraphics.lineStyle(2.5, faction.colorHex, 0.9);
       this.worldGraphics.strokeCircle(planet.x, planet.y, planet.radius);
 
+      // Planetary Cannons distributed around the planet surface
+      if (planet.cannons.length > 0) {
+        const cCount = planet.cannons.length;
+        for (let ci = 0; ci < cCount; ci++) {
+          const ang = (ci / cCount) * Math.PI * 2 + planet.orbitAngle * 0.5;
+          const bx = planet.x + Math.cos(ang) * (planet.radius - 1);
+          const by = planet.y + Math.sin(ang) * (planet.radius - 1);
+          const tx = planet.x + Math.cos(ang) * (planet.radius + 5);
+          const ty = planet.y + Math.sin(ang) * (planet.radius + 5);
+          this.worldGraphics.lineStyle(2.4, 0xe2e8f0, 0.95);
+          this.worldGraphics.lineBetween(bx, by, tx, ty);
+          this.worldGraphics.fillStyle(faction.colorHex, 1);
+          this.worldGraphics.fillCircle(bx, by, 2.2);
+        }
+      }
+
       // Planetary Shield Dome
       if (planet.hasShield && planet.shieldHp > 0) {
         const sRatio = Math.max(0, planet.shieldHp / Math.max(1, planet.maxShieldHp));

@@ -675,11 +675,17 @@ export default function App() {
                 onBuyHangar={(id) =>
                   controllerRef.current?.buyBuilding(id, 'HANGAR')
                 }
+                onBuyCannon={(id) =>
+                  controllerRef.current?.buyBuilding(id, 'CANNON')
+                }
                 onSellFactory={(id) =>
                   controllerRef.current?.sellBuilding(id, 'FACTORY')
                 }
                 onSellHangar={(id) =>
                   controllerRef.current?.sellBuilding(id, 'HANGAR')
+                }
+                onSellCannon={(id) =>
+                  controllerRef.current?.sellBuilding(id, 'CANNON')
                 }
                 onBuyShield={(id) =>
                   controllerRef.current?.buyPlanetShield(id)

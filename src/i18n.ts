@@ -122,6 +122,7 @@ export interface Translations {
   collapseBtn: string;
   visibleFactories: string;
   visibleHangars: string;
+  visibleCannons: string;
   hiddenRoster: string;
   hiddenShort: string;
   orbitalDestroyers: string;
@@ -130,12 +131,14 @@ export interface Translations {
   increaseN: string;
   addFactory: string;
   addHangar: string;
+  addCannon: string;
   sellFactory: string;
   sellHangar: string;
+  sellCannon: string;
   shieldActiveShort: (hp: number, max: number) => string;
   shieldActiveLong: (hp: number, max: number) => string;
   planetaryShield: string;
-  factoriesHeader: (f: number, h: number) => string;
+  factoriesHeader: (f: number, h: number, c: number, max: number) => string;
   shipsUnit: string;
   habUnit: string;
   // Help modal
@@ -179,8 +182,12 @@ export interface Translations {
   toastInsufficientTreasuryCoins: (coins: number) => string;
   toastFactoryBuilt: (name: string) => string;
   toastHangarBuilt: (name: string) => string;
+  toastCannonBuilt: (name: string) => string;
+  toastBuildingLimitReached: (name: string, max: number) => string;
+  toastBuildingLimitShort: (max: number) => string;
   toastFactorySold: (name: string, refund: number) => string;
   toastHangarSold: (name: string, refund: number) => string;
+  toastCannonSold: (name: string, refund: number) => string;
   toastShieldAlreadyFull: (name: string) => string;
   toastShieldActivated: (name: string) => string;
   toastDeathStarAlreadyReady: string;
@@ -244,9 +251,11 @@ const FR: Translations = {
   rulesHangarsTitle: 'Hangars :',
   rulesHangarsBody: 'régénèrent (+100%/20s) et améliorent (+10 % / Tup 4s).',
   rulesDefenseTitle: 'Défense & Risques :',
-  rulesDefenseBody: 'bouclier planétaire (1000p), comètes et astéroïdes.',
+  rulesDefenseBody:
+    'bouclier (1000p, 3000 PV), canons (500p), comètes et astéroïdes.',
   rulesTreasuryTitle: 'Trésorerie :',
-  rulesTreasuryBody: 'partagée également entre vos planètes ; vente à 50 %.',
+  rulesTreasuryBody:
+    'partagée également entre vos planètes ; max 20 bâtiments/planète.',
   startGame: 'Lancer la partie',
   pressEnterOrSpace: 'Appuyez sur Entrée ou Espace',
   hintMobileSelect: 'Glisser : Encadrer les vaisseaux',
@@ -321,6 +330,7 @@ const FR: Translations = {
   collapseBtn: 'Réduire',
   visibleFactories: 'Usines visibles',
   visibleHangars: 'Hangars visibles',
+  visibleCannons: 'Canons visibles',
   hiddenRoster: 'effectif masqué',
   hiddenShort: '?',
   orbitalDestroyers: 'Destroyers en orbite',
@@ -329,12 +339,15 @@ const FR: Translations = {
   increaseN: 'Augmenter N',
   addFactory: '+ Usine',
   addHangar: '+ Hangar',
+  addCannon: '+ Canon',
   sellFactory: 'Vendre Usine',
   sellHangar: 'Vendre Hangar',
+  sellCannon: 'Vendre Canon',
   shieldActiveShort: (hp, max) => `Bouclier (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Bouclier actif (${hp}/${max})`,
   planetaryShield: 'Bouclier planétaire',
-  factoriesHeader: (f, h) => `Usines (${f}) · Hangars (${h})`,
+  factoriesHeader: (f, h, c, max) =>
+    `U:${f} · H:${h} · C:${c} (${f + h + c}/${max})`,
   shipsUnit: 'vaisseaux',
   habUnit: 'hab',
   helpHeader: 'Manuel tactique',
@@ -373,9 +386,9 @@ const FR: Translations = {
   helpHangarsTitle: 'Hangars, Chevrons & Primes',
   helpHangarsBody:
     "Les vaisseaux en hangar régénèrent (+100 % en 20 s) et gagnent +10 % à une stat toutes les 4 s (Tup). Au combat : +25 % d'attaque et +5 % PV max par élimination (chevrons à 200/300/400 %) et primes de 1, 4, 10, 25 pièces (100 Destroyer, 400 Usine orbitale, 2000 Étoile de la mort).",
-  helpEconomyTitle: 'Économie, Vente & Bouclier planétaire',
+  helpEconomyTitle: 'Économie, Canons & Bouclier planétaire',
   helpEconomyBody:
-    "Votre trésorerie est répartie à parts égales entre toutes vos planètes (perdre 1 planète sur k transfère 1/k du trésor). Toutes les 15 s, les habitants sans emploi augmentent de +10 % (les travailleurs n'augmentent pas). Vous pouvez vendre usines et hangars à 50 % du prix et activer un bouclier planétaire (1000 pièces, 5× la vie d'un Destroyer Niv. 0) : l'ennemi doit le détruire après l'orbite pour conquérir la planète, et il élimine les comètes en perdant 50 % de ses PV.",
+    "Votre trésorerie est répartie à parts égales entre toutes vos planètes (max 20 bâtiments par planète : usines, hangars, canons). Toutes les 15 s, les inactifs augmentent de +10 %. Chaque planète commence avec 1 canon intégré (500 pièces pour en ajouter, 0 ouvrier, atq 36, portée 20 px, cadence 1 s) qui tire de partout tant qu'il reste des vaisseaux en orbite ou un bouclier actif. Le bouclier planétaire (1000 pièces, 3000 PV) bloque les ennemis après l'orbite et élimine les comètes pour 50 % de ses PV.",
   helpCometsTitle: 'Comètes & Astéroïdes',
   helpCometsBody:
     "Les astéroïdes orbitent entre les planètes et détruisent les petits vaisseaux (ou infligent 50 % d'un Destroyer Niv. 0 aux gros). Les comètes traversent le système en ligne droite : elles détruisent 1 bâtiment et ses ouvriers sur une planète non protégée, pulvérisent les petits vaisseaux (-10 % vitesse) et infligent 200 % d'un Destroyer Niv. 0 aux destroyers/usines/Étoiles de la mort.",
@@ -388,10 +401,16 @@ const FR: Translations = {
     `Trésorerie insuffisante (${coins} pièces requises).`,
   toastFactoryBuilt: (name) => `Nouvelle usine construite sur ${name}.`,
   toastHangarBuilt: (name) => `Nouveau hangar construit sur ${name}.`,
+  toastCannonBuilt: (name) => `Nouveau canon installé sur ${name}.`,
+  toastBuildingLimitReached: (name, max) =>
+    `Limite de ${max} bâtiments atteinte sur ${name}.`,
+  toastBuildingLimitShort: (max) => `Limite de ${max} bâtiments atteinte.`,
   toastFactorySold: (name, refund) =>
     `Usine vendue sur ${name} (+${refund} pièces).`,
   toastHangarSold: (name, refund) =>
     `Hangar vendu sur ${name} (+${refund} pièces).`,
+  toastCannonSold: (name, refund) =>
+    `Canon vendu sur ${name} (+${refund} pièces).`,
   toastShieldAlreadyFull: (name) => `Bouclier déjà à 100% sur ${name}.`,
   toastShieldActivated: (name) => `Bouclier planétaire activé sur ${name} !`,
   toastDeathStarAlreadyReady:
@@ -468,9 +487,11 @@ const EN: Translations = {
   rulesHangarsTitle: 'Hangars:',
   rulesHangarsBody: 'regenerate (+100%/20s) and upgrade (+10% / Tup 4s).',
   rulesDefenseTitle: 'Defense & Hazards:',
-  rulesDefenseBody: 'planetary shield (1000c), comets and asteroids.',
+  rulesDefenseBody:
+    'shield (1000c, 3000 HP), cannons (500c), comets and asteroids.',
   rulesTreasuryTitle: 'Treasury:',
-  rulesTreasuryBody: 'split equally across your planets; sell buildings at 50%.',
+  rulesTreasuryBody:
+    'split equally across your planets; max 20 buildings per planet.',
   startGame: 'Start Game',
   pressEnterOrSpace: 'Press Enter or Space',
   hintMobileSelect: 'Drag: Box-select ships',
@@ -545,6 +566,7 @@ const EN: Translations = {
   collapseBtn: 'Collapse',
   visibleFactories: 'Visible factories',
   visibleHangars: 'Visible hangars',
+  visibleCannons: 'Visible cannons',
   hiddenRoster: 'count hidden',
   hiddenShort: '?',
   orbitalDestroyers: 'Orbital destroyers',
@@ -553,12 +575,15 @@ const EN: Translations = {
   increaseN: 'Increase N',
   addFactory: '+ Factory',
   addHangar: '+ Hangar',
+  addCannon: '+ Cannon',
   sellFactory: 'Sell Factory',
   sellHangar: 'Sell Hangar',
+  sellCannon: 'Sell Cannon',
   shieldActiveShort: (hp, max) => `Shield (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Shield active (${hp}/${max})`,
   planetaryShield: 'Planetary shield',
-  factoriesHeader: (f, h) => `Factories (${f}) · Hangars (${h})`,
+  factoriesHeader: (f, h, c, max) =>
+    `F:${f} · H:${h} · C:${c} (${f + h + c}/${max})`,
   shipsUnit: 'ships',
   habUnit: 'pop',
   helpHeader: 'Tactical Manual',
@@ -596,9 +621,9 @@ const EN: Translations = {
   helpHangarsTitle: 'Hangars, Chevrons & Bounties',
   helpHangarsBody:
     'Docked ships heal (+100% in 20s) and gain +10% to a stat every 4s (Tup). In combat: +25% attack and +5% max HP per kill (yellow chevrons at 200/300/400%) and bounties of 1, 4, 10, 25 coins (100 Destroyer, 400 Orbital Factory, 2000 Death Star).',
-  helpEconomyTitle: 'Economy, Selling & Planetary Shield',
+  helpEconomyTitle: 'Economy, Cannons & Planetary Shield',
   helpEconomyBody:
-    'Your treasury is split equally across your planets (losing 1 of k planets transfers 1/k of your coins). Every 15s, non-working citizens grow by +10% (workers do not grow). Sell factories/hangars for 50% refund or buy a planetary shield (1000 coins, 5× Lv. 0 Destroyer HP): enemies must break it after clearing orbit, and it destroys incoming comets for 50% shield HP.',
+    'Your treasury is split equally across your planets (max 20 buildings per planet: factories, hangars, cannons). Non-working citizens grow +10% every 15s. Each planet starts with 1 integrated cannon (500 coins to add, 0 workers, atk 36, range 20 px, 1s cooldown) firing from anywhere as long as orbital ships or a shield remain. The planetary shield (1000 coins, 3000 HP) blocks capture and destroys incoming comets for 50% shield HP.',
   helpCometsTitle: 'Comets & Asteroids',
   helpCometsBody:
     'Asteroids orbit safely between planets, destroying small ships (or dealing 50% Lv. 0 Destroyer HP to large units). Comets cut straight across space: they destroy 1 building and its workers on an unshielded planet, shatter small ships (-10% speed), and deal 200% Lv. 0 Destroyer HP to destroyers/factories/Death Stars.',
@@ -611,9 +636,14 @@ const EN: Translations = {
     `Insufficient treasury (${coins} coins required).`,
   toastFactoryBuilt: (name) => `New factory built on ${name}.`,
   toastHangarBuilt: (name) => `New hangar built on ${name}.`,
+  toastCannonBuilt: (name) => `New cannon built on ${name}.`,
+  toastBuildingLimitReached: (name, max) =>
+    `Building limit of ${max} reached on ${name}.`,
+  toastBuildingLimitShort: (max) => `Building limit (${max}) reached.`,
   toastFactorySold: (name, refund) =>
     `Factory sold on ${name} (+${refund} coins).`,
   toastHangarSold: (name, refund) => `Hangar sold on ${name} (+${refund} coins).`,
+  toastCannonSold: (name, refund) => `Cannon sold on ${name} (+${refund} coins).`,
   toastShieldAlreadyFull: (name) => `Shield already at 100% on ${name}.`,
   toastShieldActivated: (name) => `Planetary shield activated on ${name}!`,
   toastDeathStarAlreadyReady:
@@ -689,10 +719,11 @@ const DE: Translations = {
   rulesHangarsTitle: 'Hangars:',
   rulesHangarsBody: 'regenerieren (+100%/20s) und verbessern (+10 % / Tup 4s).',
   rulesDefenseTitle: 'Verteidigung & Gefahren:',
-  rulesDefenseBody: 'Planetarer Schild (1000 M.), Kometen und Asteroiden.',
+  rulesDefenseBody:
+    'Schild (1000 M., 3000 LP), Kanonen (500 M.), Kometen und Asteroiden.',
   rulesTreasuryTitle: 'Schatzkammer:',
   rulesTreasuryBody:
-    'gleichmäßig auf alle Planeten verteilt; Verkauf zu 50 %.',
+    'gleichmäßig auf alle Planeten verteilt; max. 20 Gebäude/Planet.',
   startGame: 'Spiel starten',
   pressEnterOrSpace: 'Enter oder Leertaste drücken',
   hintMobileSelect: 'Ziehen: Schiffe einrahmen',
@@ -767,6 +798,7 @@ const DE: Translations = {
   collapseBtn: 'Einklappen',
   visibleFactories: 'Sichtbare Fabriken',
   visibleHangars: 'Sichtbare Hangars',
+  visibleCannons: 'Sichtbare Kanonen',
   hiddenRoster: 'Anzahl verborgen',
   hiddenShort: '?',
   orbitalDestroyers: 'Zerstörer im Orbit',
@@ -775,12 +807,15 @@ const DE: Translations = {
   increaseN: 'N erhöhen',
   addFactory: '+ Fabrik',
   addHangar: '+ Hangar',
+  addCannon: '+ Kanone',
   sellFactory: 'Fabrik verkaufen',
   sellHangar: 'Hangar verkaufen',
+  sellCannon: 'Kanone verkaufen',
   shieldActiveShort: (hp, max) => `Schild (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Schild aktiv (${hp}/${max})`,
   planetaryShield: 'Planetarer Schild',
-  factoriesHeader: (f, h) => `Fabriken (${f}) · Hangars (${h})`,
+  factoriesHeader: (f, h, c, max) =>
+    `F:${f} · H:${h} · K:${c} (${f + h + c}/${max})`,
   shipsUnit: 'Schiffe',
   habUnit: 'Einw.',
   helpHeader: 'Taktisches Handbuch',
@@ -818,9 +853,9 @@ const DE: Translations = {
   helpHangarsTitle: 'Hangars, Chevrons & Kopfgelder',
   helpHangarsBody:
     'Schiffe im Hangar regenerieren (+100 % in 20 s) und erhalten alle 4 s (Tup) +10 % auf ein Attribut. Im Kampf: +25 % Angriff und +5 % max. LP pro Abschuss (gelbe Chevrons bei 200/300/400 %) und Prämien von 1, 4, 10, 25 Münzen (100 Zerstörer, 400 Orbitale Fabrik, 2000 Todesstern).',
-  helpEconomyTitle: 'Wirtschaft, Verkauf & Planetarer Schild',
+  helpEconomyTitle: 'Wirtschaft, Kanonen & Planetarer Schild',
   helpEconomyBody:
-    'Die Kasse wird gleichmäßig auf alle eigenen Planeten verteilt (Verlust von 1 von k Planeten überträgt 1/k). Alle 15 s wächst die nicht arbeitende Bevölkerung um +10 % (Arbeiter wachsen nicht). Gebäude sind zu 50 % verkaufbar; der Planetare Schild (1000 M., 5× Zerstörer St. 0 LP) muss nach dem Orbit zerstört werden und blockt Kometen für 50 % Schild-LP.',
+    'Die Kasse wird gleichmäßig auf alle eigenen Planeten verteilt (max. 20 Gebäude pro Planet: Fabriken, Hangars, Kanonen). Nicht arbeitende Bevölkerung wächst alle 15 s um +10 %. Jeder Planet startet mit 1 integrierten Kanone (500 Münzen für weitere, 0 Arbeiter, Ang. 36, Reichweite 20 px, 1 s Kadenz), die aktiv ist solange Orbitalschiffe oder ein Schild bestehen. Der Planetare Schild (1000 M., 3000 LP) schützt nach dem Orbit und blockt Kometen für 50 % Schild-LP.',
   helpCometsTitle: 'Kometen & Asteroiden',
   helpCometsBody:
     'Asteroiden kreisen zwischen Planetenbahnen und zerstören kleine Schiffe (50 % St.-0-Zerstörer-LP an großen). Kometen durchqueren das System geradlinig: zerstören 1 Gebäude samt Arbeitern auf ungeschützten Planeten, vernichten kleine Schiffe (-10 % Tempo) und fügen Großkampfschiffen 200 % St.-0-Zerstörer-LP zu.',
@@ -834,10 +869,16 @@ const DE: Translations = {
     `Nicht genügend Münzen (${coins} benötigt).`,
   toastFactoryBuilt: (name) => `Neue Fabrik auf ${name} gebaut.`,
   toastHangarBuilt: (name) => `Neuer Hangar auf ${name} gebaut.`,
+  toastCannonBuilt: (name) => `Neue Kanone auf ${name} installiert.`,
+  toastBuildingLimitReached: (name, max) =>
+    `Gebäudelimit von ${max} auf ${name} erreicht.`,
+  toastBuildingLimitShort: (max) => `Gebäudelimit (${max}) erreicht.`,
   toastFactorySold: (name, refund) =>
     `Fabrik auf ${name} verkauft (+${refund} Münzen).`,
   toastHangarSold: (name, refund) =>
     `Hangar auf ${name} verkauft (+${refund} Münzen).`,
+  toastCannonSold: (name, refund) =>
+    `Kanone auf ${name} verkauft (+${refund} Münzen).`,
   toastShieldAlreadyFull: (name) => `Schild auf ${name} bereits bei 100 %.`,
   toastShieldActivated: (name) => `Planetarer Schild auf ${name} aktiviert!`,
   toastDeathStarAlreadyReady:

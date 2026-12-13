@@ -52,7 +52,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
   - Rayon de la planète (surface) : **`58 px`**
   - Zone orbitale des vaisseaux : de **`78 px` à `110 px`** du centre de la planète (`orbitZoneRadius = 110 px`)
   - Vitesse angulaire orbitale : $\omega = \dfrac{0.045}{(orbitRadius / 285)^{1.15}}\ \text{rad/s}$ (les planètes éloignées tournent plus lentement).
-- **État initial de chaque planète** : `1` usine, `1` hangar, `1000` pièces, `1000` habitants, `N = 3`.
+- **État initial de chaque planète** : `1` usine, `1` hangar, `1` canon, `1000` pièces, `1000` habitants, `N = 3`.
 
 ---
 
@@ -70,17 +70,28 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
   - **Usine** : **`400 pièces`** `[Choix d'implémentation]` + **`100` ouvriers**
   - **Hangar** : **`250 pièces`** `[Choix d'implémentation]` + **`50` ouvriers**
   - **Bouclier planétaire** : **`1000 pièces`** + `0` ouvrier
-- **Vente d'usine ou de hangar** : remboursement à **50 %** (`200` pièces pour une usine, `125` pièces pour un hangar) ; les ouvriers redeviennent disponibles.
+  - **Canon** : **`500 pièces`** + `0` ouvrier
+- **Vente de bâtiment** : remboursement à **50 %** (`200` pièces pour une usine, `125` pièces pour un hangar, `250` pièces pour un canon) ; les ouvriers redeviennent disponibles.
 
 ### 3.3 Grèves et Reprise
 - Quand la trésorerie totale d'une faction atteint `0`, toutes ses usines et hangars passent **en grève** (`onStrike = true`) : production, envoi en orbite et salaires s'arrêtent (`0` dépense), tandis que les inactifs continuent à générer `+0.06 pièce/s`. Les vaisseaux déjà dans l'espace ne sont pas affectés.
 - `[Choix d'implémentation]` **Reprise progressive** : dès que la trésorerie atteint **`45 pièces`** (`STRIKE_RESUME_BUFFER`), les bâtiments reprennent le travail **un par un toutes les `0.75 s`** (hangars puis usines).
 
 ### 3.4 Bouclier planétaire
-- Coût : **`1000 pièces`**, PV max : **`1300 PV`** (`5 × 260`, soit 5× la vie d'un Destroyer Niv. 0).
+- Coût : **`1000 pièces`**, PV max : **`3000 PV`**.
 - `[Choix d'implémentation]` Dôme visuel de rayon `72 px` (`planet.radius + 14`).
 - En attaque : une fois tous les défenseurs en orbite détruits, les attaquants doivent détruire le bouclier avant de capturer la planète.
 - Contre une comète : détruit la comète et perd **50 % de ses PV actuels** (`Math.floor(shieldHp * 0.5)`).
+
+### 3.5 Canons
+- Chaque planète a par défaut **`1` canon planétaire intégré** dès le début du jeu qui agit tant que la planète a encore soit des vaisseaux alliés en orbite, soit un bouclier actif, soit les deux.
+- Ces défenses sont réparties sur toute la surface de la planète (elles peuvent tirer depuis n'importe quel point du périmètre vers la cible) :
+  - Attaque : **`36`**
+  - Portée de tir : **`20 px`** (au-delà du périmètre orbital, soit `orbitZoneRadius + 20 = 130 px` depuis le centre)
+  - Cadence de tir : **`1.0 s`**
+
+### 3.6 Limite de bâtiments
+- Chaque planète a un nombre maximal possible de **`20` bâtiments** (usines + hangars + canons).
 
 ---
 
@@ -201,6 +212,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
   - Achète le bouclier (hors `Normale`) si `>= 2` usines et trésor `>= 1450` pièces.
   - Construit jusqu'à `3` usines (`Normale`) ou `5` usines (`Tactique`/`Acharnée`) si trésor `>= 560` et `100` ouvriers libres.
   - Construit jusqu'à `3` hangars si un hangar dépasse `65` vaisseaux, trésor `>= 390` et `50` ouvriers libres.
+  - Construit jusqu'à `2` (`Normale`), `3` (`Tactique`) ou `4` (`Acharnée`) canons si `>= 2` usines et trésor `>= 700` pièces, dans la limite des `20` bâtiments par planète.
 - **Décisions d'attaque** :
   - Seuil de puissance orbitale minimal : `24` (`Normale`), `18` (`Tactique`), `14` (`Acharnée`), avec au moins `10` vaisseaux mobiles.
   - Déploie la moitié des hangars s'il y a plus de `12` vaisseaux dont au moins 1 vétéran (`>= 4 s`).

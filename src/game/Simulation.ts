@@ -9,6 +9,11 @@ import {
   BOUNTY_DEATH_STAR,
   BOUNTY_DESTROYER,
   BOUNTY_DESTROYER_FACTORY,
+  CANNON_ATTACK,
+  CANNON_COST,
+  CANNON_FIRE_COOLDOWN,
+  CANNON_RANGE,
+  CANNON_WORKERS,
   DEATH_STAR_CHARGE_DURATION,
   DEATH_STAR_FIRE_RANGE_OFFSET,
   DEATH_STAR_WEAKPOINT_CHANCE,
@@ -34,6 +39,7 @@ import {
   HANGAR_REGEN_DURATION,
   HANGAR_WORKERS,
   IDLE_INCOME_PER_SEC,
+  MAX_BUILDINGS_PER_PLANET,
   MAX_N_RATIO,
   MIN_N_RATIO,
   ORBITAL_CAPACITY,
@@ -50,6 +56,7 @@ import {
   STANDARD_FIRE_COOLDOWN,
   STANDARD_RANGE,
   STAR_RADIUS,
+  STARTING_CANNONS,
   STARTING_COINS,
   STARTING_POPULATION,
   STRIKE_RESUME_BUFFER,
@@ -206,6 +213,7 @@ export class SpaceWarSimulation {
         shipCounter: 0,
         factories: [],
         hangars: [],
+        cannons: [],
         hasShield: false,
         shieldHp: 0,
         maxShieldHp: PLANET_SHIELD_MAX_HP,
@@ -235,6 +243,14 @@ export class SpaceWarSimulation {
         ships: [],
         onStrike: false,
       });
+
+      for (let c = 0; c < STARTING_CANNONS; c++) {
+        planet.cannons.push({
+          id: uid('can'),
+          planetId,
+          cooldown: 0,
+        });
+      }
 
       this.recomputeBuildingPositions(planet);
       this.planets.push(planet);
@@ -684,26 +700,54 @@ export class SpaceWarSimulation {
     }
   }
 
+  public getPlanetBuildingCount(planet: Planet): number {
+    return (
+      planet.factories.length +
+      planet.hangars.length +
+      planet.cannons.length
+    );
+  }
+
   public buyBuilding(
     planetId: string,
-    type: 'FACTORY' | 'HANGAR'
+    type: 'FACTORY' | 'HANGAR' | 'CANNON'
   ): { ok: boolean; reason?: string } {
     const planet = this.planets.find((p) => p.id === planetId);
     if (!planet || planet.ownerId !== 'PLAYER') {
       return { ok: false, reason: this.tr.toastNotControlled };
     }
-    const cost = type === 'FACTORY' ? FACTORY_COST : HANGAR_COST;
-    const reqWorkers = type === 'FACTORY' ? FACTORY_WORKERS : HANGAR_WORKERS;
+    if (this.getPlanetBuildingCount(planet) >= MAX_BUILDINGS_PER_PLANET) {
+      this.showToast(
+        this.tr.toastBuildingLimitReached(planet.name, MAX_BUILDINGS_PER_PLANET)
+      );
+      return {
+        ok: false,
+        reason: this.tr.toastBuildingLimitShort(MAX_BUILDINGS_PER_PLANET),
+      };
+    }
+
+    const cost =
+      type === 'FACTORY'
+        ? FACTORY_COST
+        : type === 'HANGAR'
+        ? HANGAR_COST
+        : CANNON_COST;
+    const reqWorkers =
+      type === 'FACTORY'
+        ? FACTORY_WORKERS
+        : type === 'HANGAR'
+        ? HANGAR_WORKERS
+        : CANNON_WORKERS;
     const currentWorkers =
       planet.factories.length * FACTORY_WORKERS +
       planet.hangars.length * HANGAR_WORKERS;
 
-    if (planet.population - currentWorkers < reqWorkers) {
+    if (reqWorkers > 0 && planet.population - currentWorkers < reqWorkers) {
       this.showToast(this.tr.toastInsufficientWorkforce(planet.name));
       return { ok: false, reason: this.tr.toastInsufficientWorkforceShort };
     }
     if (!this.spendFactionCoins('PLAYER', planet, cost)) {
-      this.showToast(this.tr.toastInsufficientTreasury);
+      this.showToast(this.tr.toastInsufficientTreasuryCoins(cost));
       return { ok: false, reason: this.tr.toastInsufficientTreasury };
     }
 
@@ -718,7 +762,7 @@ export class SpaceWarSimulation {
         cycleTimer: 0,
         onStrike: false,
       });
-    } else {
+    } else if (type === 'HANGAR') {
       planet.hangars.push({
         id: uid('han'),
         planetId: planet.id,
@@ -728,20 +772,28 @@ export class SpaceWarSimulation {
         ships: [],
         onStrike: false,
       });
+    } else {
+      planet.cannons.push({
+        id: uid('can'),
+        planetId: planet.id,
+        cooldown: 0,
+      });
     }
     this.recomputeBuildingPositions(planet);
     audioFX.playBuild();
     this.showToast(
       type === 'FACTORY'
         ? this.tr.toastFactoryBuilt(planet.name)
-        : this.tr.toastHangarBuilt(planet.name)
+        : type === 'HANGAR'
+        ? this.tr.toastHangarBuilt(planet.name)
+        : this.tr.toastCannonBuilt(planet.name)
     );
     return { ok: true };
   }
 
   public sellBuilding(
     planetId: string,
-    type: 'FACTORY' | 'HANGAR'
+    type: 'FACTORY' | 'HANGAR' | 'CANNON'
   ): { ok: boolean } {
     const planet = this.planets.find((p) => p.id === planetId);
     if (!planet || planet.ownerId !== 'PLAYER') return { ok: false };
@@ -755,7 +807,7 @@ export class SpaceWarSimulation {
       audioFX.playSell();
       this.showToast(this.tr.toastFactorySold(planet.name, refund));
       return { ok: true };
-    } else {
+    } else if (type === 'HANGAR') {
       if (planet.hangars.length === 0) return { ok: false };
       // Prefer selling the hangar with the fewest ships
       let idxToRemove = 0;
@@ -780,6 +832,14 @@ export class SpaceWarSimulation {
       this.recomputeBuildingPositions(planet);
       audioFX.playSell();
       this.showToast(this.tr.toastHangarSold(planet.name, refund));
+      return { ok: true };
+    } else {
+      if (planet.cannons.length === 0) return { ok: false };
+      planet.cannons.pop();
+      const refund = CANNON_COST / 2;
+      this.addFactionCoins('PLAYER', refund);
+      audioFX.playSell();
+      this.showToast(this.tr.toastCannonSold(planet.name, refund));
       return { ok: true };
     }
   }
@@ -1084,6 +1144,7 @@ export class SpaceWarSimulation {
     this.updateDestroyerRegenAndProduction(dt);
     this.updateDeathStarSuperweapon(dt);
     this.updateShipsMovementAndCombat(dt);
+    this.updatePlanetaryCannons(dt);
     this.updateCometsAndAsteroidsCollisions(dt);
     this.updateAI(dt);
     this.updateVisualEffects(clampedDt);
@@ -2200,6 +2261,139 @@ export class SpaceWarSimulation {
     }
   }
 
+  private updatePlanetaryCannons(dt: number) {
+    const deadIds = new Set<string>();
+
+    for (const planet of this.planets) {
+      if (planet.cannons.length === 0) continue;
+
+      const hasActiveShield = planet.hasShield && planet.shieldHp > 0;
+      const hasOrbitalShips = this.spaceShips.some(
+        (s) =>
+          s.location === 'ORBIT' &&
+          s.planetId === planet.id &&
+          s.ownerId === planet.ownerId &&
+          !deadIds.has(s.id)
+      );
+
+      for (const cannon of planet.cannons) {
+        if (cannon.cooldown > 0) {
+          cannon.cooldown = Math.max(0, cannon.cooldown - dt);
+        }
+        if (!hasActiveShield && !hasOrbitalShips) continue;
+        if (cannon.cooldown > 0) continue;
+
+        const maxRange = planet.orbitZoneRadius + CANNON_RANGE;
+        let bestTarget: Ship | null = null;
+        let bestDist = maxRange;
+        for (const candidate of this.spaceShips) {
+          if (
+            candidate.ownerId === planet.ownerId ||
+            deadIds.has(candidate.id)
+          ) {
+            continue;
+          }
+          if (!this.isShipVisibleToFaction(candidate, planet.ownerId)) {
+            continue;
+          }
+          const d = Math.hypot(
+            candidate.x - planet.x,
+            candidate.y - planet.y
+          );
+          if (d <= bestDist) {
+            bestDist = d;
+            bestTarget = candidate;
+          }
+        }
+
+        if (!bestTarget) continue;
+
+        cannon.cooldown = CANNON_FIRE_COOLDOWN;
+        let dmg = CANNON_ATTACK;
+        if (bestTarget.shield > 0) {
+          const absorbed = Math.min(bestTarget.shield, dmg);
+          bestTarget.shield -= absorbed;
+          dmg -= absorbed;
+        }
+        bestTarget.hp -= dmg;
+        bestTarget.hitFlash = 0.14;
+        planet.underAttackTimer = 3.0;
+
+        // Cannons are distributed across the planet and fire from the facing rim point
+        const fireAngle = Math.atan2(
+          bestTarget.y - planet.y,
+          bestTarget.x - planet.x
+        );
+        const fx = planet.x + Math.cos(fireAngle) * planet.radius;
+        const fy = planet.y + Math.sin(fireAngle) * planet.radius;
+
+        this.lasers.push({
+          x1: fx,
+          y1: fy,
+          x2: bestTarget.x,
+          y2: bestTarget.y,
+          color: FACTIONS[planet.ownerId].colorHex,
+          ttl: 0.12,
+          maxTtl: 0.12,
+          width: 2.0,
+        });
+        audioFX.playLaser(false);
+
+        if (bestTarget.hp <= 0) {
+          deadIds.add(bestTarget.id);
+          this.selectedShipIds.delete(bestTarget.id);
+
+          let bounty = BOUNTY_CHEVRON_0;
+          if (bestTarget.isDeathStar) {
+            bounty = BOUNTY_DEATH_STAR;
+          } else if (bestTarget.isDestroyerFactory) {
+            bounty = BOUNTY_DESTROYER_FACTORY;
+          } else if (bestTarget.isDestroyer) {
+            bounty = BOUNTY_DESTROYER;
+          } else if (bestTarget.chevrons === 3) {
+            bounty = BOUNTY_CHEVRON_3;
+          } else if (bestTarget.chevrons === 2) {
+            bounty = BOUNTY_CHEVRON_2;
+          } else if (bestTarget.chevrons === 1) {
+            bounty = BOUNTY_CHEVRON_1;
+          }
+          this.addFactionCoins(planet.ownerId, bounty, true);
+
+          if (planet.ownerId === 'PLAYER') {
+            this.stats.shipsDestroyed++;
+            this.floatingLabels.push({
+              x: bestTarget.x,
+              y: bestTarget.y - 8,
+              text: `+${bounty}`,
+              colorCss: '#FACC15',
+              ttl: 0.9,
+              maxTtl: 0.9,
+            });
+          }
+
+          this.spawnParticles(
+            bestTarget.x,
+            bestTarget.y,
+            FACTIONS[bestTarget.ownerId].colorHex,
+            bestTarget.isDeathStar ? 30 : bestTarget.isDestroyer ? 16 : 6
+          );
+          if (bestTarget.isDeathStar) {
+            audioFX.playDeathStarExplosion();
+          } else {
+            audioFX.playExplosion(bestTarget.isDestroyer);
+          }
+          if (bestTarget.isDestroyer && this.onCameraShake) {
+            this.onCameraShake(bestTarget.isDeathStar ? 0.014 : 0.006);
+          }
+        }
+      }
+    }
+
+    if (deadIds.size > 0) {
+      this.spaceShips = this.spaceShips.filter((s) => !deadIds.has(s.id));
+    }
+  }
+
   private handleDeathStarWeakPointKill(attacker: Ship, deathStar: Ship) {
     // 1. Special animation + sound
     this.shockwaves.push(
@@ -2641,13 +2835,20 @@ export class SpaceWarSimulation {
         planet.shipCounter = 0;
       }
 
-      // 3. AI Economy Expansion & Planetary Shield
+      // 3. AI Economy Expansion, Cannons & Planetary Shield (respecting 20-building cap)
       const workersUsed =
         planet.factories.length * FACTORY_WORKERS +
         planet.hangars.length * HANGAR_WORKERS;
       const idlePop = planet.population - workersUsed;
       const factionCoins = this.getFactionCoins(planet.ownerId);
+      const totalBuildings = this.getPlanetBuildingCount(planet);
       const maxFactories = this.config.difficulty === 'normale' ? 3 : 5;
+      const maxCannons =
+        this.config.difficulty === 'normale'
+          ? 2
+          : this.config.difficulty === 'tactique'
+          ? 3
+          : 4;
 
       if (
         !planet.hasShield &&
@@ -2661,6 +2862,7 @@ export class SpaceWarSimulation {
           planet.shieldHp = PLANET_SHIELD_MAX_HP;
         }
       } else if (
+        totalBuildings < MAX_BUILDINGS_PER_PLANET &&
         planet.factories.length < maxFactories &&
         idlePop >= FACTORY_WORKERS &&
         factionCoins >= FACTORY_COST + 160
@@ -2679,6 +2881,7 @@ export class SpaceWarSimulation {
           this.recomputeBuildingPositions(planet);
         }
       } else if (
+        totalBuildings < MAX_BUILDINGS_PER_PLANET &&
         planet.hangars.length < 3 &&
         idlePop >= HANGAR_WORKERS &&
         factionCoins >= HANGAR_COST + 140 &&
@@ -2695,6 +2898,19 @@ export class SpaceWarSimulation {
             onStrike: false,
           });
           this.recomputeBuildingPositions(planet);
+        }
+      } else if (
+        totalBuildings < MAX_BUILDINGS_PER_PLANET &&
+        planet.cannons.length < maxCannons &&
+        planet.factories.length >= 2 &&
+        factionCoins >= CANNON_COST + 200
+      ) {
+        if (this.spendFactionCoins(planet.ownerId, planet, CANNON_COST)) {
+          planet.cannons.push({
+            id: uid('can'),
+            planetId: planet.id,
+            cooldown: 0,
+          });
         }
       }
 
@@ -2898,6 +3114,8 @@ export class SpaceWarSimulation {
         maxShieldHp: p.maxShieldHp,
         underAttack: p.underAttackTimer > 0,
         anyOnStrike,
+        cannonsCount: p.cannons.length,
+        maxBuildings: MAX_BUILDINGS_PER_PLANET,
         factories: p.factories.map((f) => ({
           id: f.id,
           storedShips: f.storedShips,

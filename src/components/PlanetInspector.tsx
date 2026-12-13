@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import {
+  CANNON_COST,
+  CANNON_WORKERS,
   FACTORY_COST,
   FACTORY_WORKERS,
   HANGAR_COST,
@@ -28,8 +30,10 @@ interface PlanetInspectorProps {
   onSetN: (planetId: string, n: number) => void;
   onBuyFactory: (planetId: string) => void;
   onBuyHangar: (planetId: string) => void;
+  onBuyCannon: (planetId: string) => void;
   onSellFactory: (planetId: string) => void;
   onSellHangar: (planetId: string) => void;
+  onSellCannon: (planetId: string) => void;
   onBuyShield: (planetId: string) => void;
   onDeployAllHangars: (planetId: string) => void;
   onFocusPlanet: (planetId: string) => void;
@@ -45,8 +49,10 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   onSetN,
   onBuyFactory,
   onBuyHangar,
+  onBuyCannon,
   onSellFactory,
   onSellHangar,
+  onSellCannon,
   onBuyShield,
   onDeployAllHangars,
   onFocusPlanet,
@@ -68,10 +74,18 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   const tr = getTranslations(language);
 
   const idlePop = Math.max(0, planet.population - planet.workersUsed);
+  const totalBuildings =
+    planet.factories.length + planet.hangars.length + planet.cannonsCount;
+  const atBuildingCap = totalBuildings >= planet.maxBuildings;
   const canAffordFactory =
-    playerCoins >= FACTORY_COST && idlePop >= FACTORY_WORKERS;
+    !atBuildingCap &&
+    playerCoins >= FACTORY_COST &&
+    idlePop >= FACTORY_WORKERS;
   const canAffordHangar =
-    playerCoins >= HANGAR_COST && idlePop >= HANGAR_WORKERS;
+    !atBuildingCap &&
+    playerCoins >= HANGAR_COST &&
+    idlePop >= HANGAR_WORKERS;
+  const canAffordCannon = !atBuildingCap && playerCoins >= CANNON_COST;
   const canBuyShield =
     playerCoins >= PLANET_SHIELD_COST &&
     (!planet.hasShield || planet.shieldHp < planet.maxShieldHp);
@@ -232,12 +246,15 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
         </div>
 
         {!planet.isPlayer ? (
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-400 pt-1 border-t border-slate-800">
             <span>
               {tr.visibleFactories}: {planet.factories.length}
             </span>
             <span>
               {tr.visibleHangars}: {planet.hangars.length} ({tr.hiddenShort})
+            </span>
+            <span>
+              {tr.visibleCannons}: {planet.cannonsCount}
             </span>
             <span>
               {tr.orbitalDestroyers}: {planet.orbitalDestroyerCount}
@@ -330,6 +347,30 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   +{HANGAR_COST / 2}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyCannon(planet.id)}
+                disabled={!canAffordCannon}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="font-semibold text-white">{tr.addCannon}</span>
+                <span className="font-mono-tabular text-amber-300">
+                  {CANNON_COST}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellCannon(planet.id)}
+                disabled={planet.cannonsCount === 0}
+                className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900/90 disabled:opacity-35 border border-slate-700/60 text-[10px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellCannon}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{CANNON_COST / 2}
+                </span>
+              </button>
             </div>
 
             <button
@@ -353,7 +394,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
               <span className="text-slate-400 truncate font-mono-tabular">
                 {tr.factoriesHeader(
                   planet.factories.length,
-                  planet.hangars.length
+                  planet.hangars.length,
+                  planet.cannonsCount,
+                  planet.maxBuildings
                 )}{' '}
                 ({totalHangarShips} {tr.shipsUnit})
               </span>
@@ -458,6 +501,12 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             </span>
           </div>
           <div className="flex justify-between">
+            <span>{tr.visibleCannons}</span>
+            <span className="font-mono-tabular text-slate-200">
+              {planet.cannonsCount}
+            </span>
+          </div>
+          <div className="flex justify-between">
             <span>{tr.orbitalDestroyers}</span>
             <span className="font-mono-tabular text-slate-200">
               {planet.orbitalDestroyerCount}
@@ -517,7 +566,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 onClick={() => onBuyFactory(planet.id)}
                 disabled={!canAffordFactory}
                 title={
-                  idlePop < FACTORY_WORKERS
+                  atBuildingCap
+                    ? tr.toastBuildingLimitShort(planet.maxBuildings)
+                    : idlePop < FACTORY_WORKERS
                     ? tr.toastInsufficientWorkforceShort
                     : `${FACTORY_COST} ${tr.coinsLabel}`
                 }
@@ -536,7 +587,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 onClick={() => onBuyHangar(planet.id)}
                 disabled={!canAffordHangar}
                 title={
-                  idlePop < HANGAR_WORKERS
+                  atBuildingCap
+                    ? tr.toastBuildingLimitShort(planet.maxBuildings)
+                    : idlePop < HANGAR_WORKERS
                     ? tr.toastInsufficientWorkforceShort
                     : `${HANGAR_COST} ${tr.coinsLabel}`
                 }
@@ -573,6 +626,37 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   +{HANGAR_COST / 2}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyCannon(planet.id)}
+                disabled={!canAffordCannon}
+                title={
+                  atBuildingCap
+                    ? tr.toastBuildingLimitShort(planet.maxBuildings)
+                    : `${CANNON_COST} ${tr.coinsLabel}`
+                }
+                className="flex flex-col items-start px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 disabled:opacity-45 disabled:hover:bg-slate-800/90 border border-slate-700/70 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-xs font-semibold text-white whitespace-nowrap">
+                  {tr.addCannon}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-amber-300">
+                  {CANNON_COST} · {CANNON_WORKERS} {tr.habUnit}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellCannon(planet.id)}
+                disabled={planet.cannonsCount === 0}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-35 border border-slate-700/60 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellCannon}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{CANNON_COST / 2}
+                </span>
+              </button>
             </div>
 
             <button
@@ -598,7 +682,9 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
               <span>
                 {tr.factoriesHeader(
                   planet.factories.length,
-                  planet.hangars.length
+                  planet.hangars.length,
+                  planet.cannonsCount,
+                  planet.maxBuildings
                 )}
               </span>
               {totalHangarShips > 0 && (

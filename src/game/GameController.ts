@@ -91,12 +91,12 @@ export class GameController {
     this.emitHud();
   }
 
-  public buyBuilding(planetId: string, type: 'FACTORY' | 'HANGAR') {
+  public buyBuilding(planetId: string, type: 'FACTORY' | 'HANGAR' | 'CANNON') {
     this.sim.buyBuilding(planetId, type);
     this.emitHud();
   }
 
-  public sellBuilding(planetId: string, type: 'FACTORY' | 'HANGAR') {
+  public sellBuilding(planetId: string, type: 'FACTORY' | 'HANGAR' | 'CANNON') {
     this.sim.sellBuilding(planetId, type);
     this.emitHud();
   }
