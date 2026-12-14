@@ -27,6 +27,7 @@ import {
   DESTROYER_FIRE_COOLDOWN,
   DESTROYER_ORBIT_COST,
   DESTROYER_RANGE,
+  DESTROYER_RANGE_BY_LEVEL,
   DESTROYER_REGEN_DURATION,
   FACTIONS,
   FACTORY_COST,
@@ -528,13 +529,18 @@ export class SpaceWarSimulation {
     return 0;
   }
 
+  private getShipRange(ship: Ship): number {
+    if (!ship.isDestroyer) return STANDARD_RANGE;
+    return DESTROYER_RANGE_BY_LEVEL[ship.destroyerLevel] ?? DESTROYER_RANGE;
+  }
+
   public isShipVisibleToFaction(ship: Ship, viewerFactionId: FactionId): boolean {
     if (ship.ownerId === viewerFactionId) return true;
     // Level 5 Destroyer is invisible unless within enemy combat distance (+15%)
     if (ship.isDestroyer && ship.destroyerLevel === 5) {
       for (const other of this.spaceShips) {
         if (other.ownerId !== viewerFactionId) continue;
-        const enemyRange = other.isDestroyer ? DESTROYER_RANGE : STANDARD_RANGE;
+        const enemyRange = this.getShipRange(other);
         const detectDist = enemyRange * 1.15;
         if (Math.hypot(other.x - ship.x, other.y - ship.y) <= detectDist) {
           return true;
@@ -1907,7 +1913,7 @@ export class SpaceWarSimulation {
           }
         }
 
-        const weaponRange = ship.isDestroyer ? DESTROYER_RANGE : STANDARD_RANGE;
+        const weaponRange = this.getShipRange(ship);
 
         // If enemy ship in TRANSIT has lost its planet target, re-acquire nearest planet so it keeps fighting
         if (
@@ -2098,7 +2104,7 @@ export class SpaceWarSimulation {
     // 2. Weapon Firing
     for (const attacker of this.spaceShips) {
       if (deadIds.has(attacker.id) || attacker.attackCooldown > 0) continue;
-      const range = attacker.isDestroyer ? DESTROYER_RANGE : STANDARD_RANGE;
+      const range = this.getShipRange(attacker);
 
       let bestTarget: Ship | null = null;
       let bestDist = range;
@@ -2283,7 +2289,7 @@ export class SpaceWarSimulation {
         if (!hasActiveShield && !hasOrbitalShips) continue;
         if (cannon.cooldown > 0) continue;
 
-        const maxRange = planet.orbitZoneRadius + CANNON_RANGE;
+        const maxRange = planet.radius + CANNON_RANGE;
         let bestTarget: Ship | null = null;
         let bestDist = maxRange;
         for (const candidate of this.spaceShips) {

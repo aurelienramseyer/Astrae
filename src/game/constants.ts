@@ -113,7 +113,7 @@ export const STANDARD_FIRE_COOLDOWN = 0.75;
 
 // Planetary Cannons
 export const CANNON_ATTACK = 36;
-export const CANNON_RANGE = 20; // effective perimeter offset beyond orbitZoneRadius
+export const CANNON_RANGE = 100; // 100 px from planet surface (radius + 100 = 158 px)
 export const CANNON_FIRE_COOLDOWN = 1.0;
 
 // Destroyer Level 0 base stats (slower than standard ships)
@@ -123,6 +123,16 @@ export const DESTROYER_BASE_HP = 260;
 export const PLANET_SHIELD_MAX_HP = 3000;
 export const DESTROYER_BASE_PROD_COOLDOWN = 3.0;
 export const DESTROYER_RANGE = 104;
+export const DESTROYER_RANGE_BY_LEVEL: Record<number, number> = {
+  0: 104,
+  1: 110,
+  2: 120,
+  3: 130,
+  4: 140,
+  5: 150,
+  6: 150,
+  7: 150,
+};
 export const DESTROYER_FIRE_COOLDOWN = 0.65;
 
 // Engagement distances

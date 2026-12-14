@@ -87,7 +87,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 - Chaque planète a par défaut **`1` canon planétaire intégré** dès le début du jeu qui agit tant que la planète a encore soit des vaisseaux alliés en orbite, soit un bouclier actif, soit les deux.
 - Ces défenses sont réparties sur toute la surface de la planète (elles peuvent tirer depuis n'importe quel point du périmètre vers la cible) :
   - Attaque : **`36`**
-  - Portée de tir : **`20 px`** (au-delà du périmètre orbital, soit `orbitZoneRadius + 20 = 130 px` depuis le centre)
+  - Portée de tir : **`100 px`** depuis la surface de la planète (`radius + 100 = 158 px` depuis le centre)
   - Cadence de tir : **`1.0 s`**
 
 ### 3.6 Limite de bâtiments
@@ -142,16 +142,16 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 
 ### 5.2 Tableau d'évolution (Niveaux 0 à 7)
 
-| Niveau | Apparence | Vitesse | Attaque | PV Max | Bouclier | Prod. petit vaisseau | Particularité |
-|---|---|---|---|---|---|---|---|
-| **Niv. 0** | Flèche faction | `50` | `36` | `260` | `0` | `3.00 s` | Base |
-| **Niv. 1** | **Orangé** | `75` (`+50%`) | `36` | `325` (`+25%`) | `0` | `3.00 s` | Régénère **`+100 %` PV / `30 s`** |
-| **Niv. 2** | **Argenté** | `75` | `54` (`+50%`) | `325` | `0` | `2.10 s` | Régénère |
-| **Niv. 3** | **Doré + 1 cercle** | `75` | `54` | `325` | **`325`** | `2.10 s` | Régénère ; Bouclier absorbant avant PV |
-| **Niv. 4** | **Doré + 3 cercles** | `100` | `108` (`×2`) | `650` (`×2`) | **`650`** (`×2`) | `1.05 s` (`×2` cadence) | Régénère |
-| **Niv. 5** | **Doré + 3 cercles** | `100` | `108` | `650` | `650` | `1.05 s`, vaisseaux produits ont tous 1 chevron | **Invisible** hors portée tir ennemi `+15 %` (`87.4 px` / `119.6 px`) ; semi-transparent (`alpha 0.44`) pour le joueur |
-| **Niv. 6** | **Ronde argentée** | **`0`** (immobile) | `200` | `3000` | `1500` | — (produit destroyers) | **Usine à destroyer** fixe en orbite : cycle `2.0 s`, commence en Niv. 0 (`50%` sortie / `50%` upgrade), **plafonnée au Niv. 5** |
-| **Niv. 7** | **Ronde dorée** | `100` | `200` | `6000` | `3000` | — (usine interne `2×`) | **Étoile de la mort** mobile + hangar intégré (`100` vaisseaux) + super-arme |
+| Niveau | Apparence | Vitesse | Attaque | Portée de tir | PV Max | Bouclier | Prod. petit vaisseau | Particularité |
+|---|---|---|---|---|---|---|---|---|
+| **Niv. 0** | Flèche faction | `50` | `36` | `104` | `260` | `0` | `3.00 s` | Base |
+| **Niv. 1** | **Orangé** | `75` (`+50%`) | `36` | `110` | `325` (`+25%`) | `0` | `3.00 s` | Régénère **`+100 %` PV / `30 s`** |
+| **Niv. 2** | **Argenté** | `75` | `54` (`+50%`) | `120` | `325` | `0` | `2.10 s` | Régénère |
+| **Niv. 3** | **Doré + 1 cercle** | `75` | `54` | `130` | `325` | **`325`** | `2.10 s` | Régénère ; Bouclier absorbant avant PV |
+| **Niv. 4** | **Doré + 3 cercles** | `100` | `108` (`×2`) | `140` | `650` (`×2`) | **`650`** (`×2`) | `1.05 s` (`×2` cadence) | Régénère |
+| **Niv. 5** | **Doré + 3 cercles** | `100` | `108` | `150` | `650` | `650` | `1.05 s`, vaisseaux produits ont tous 1 chevron | **Invisible** hors portée tir ennemi `+15 %` (`87.4 px` / `119.6 px`+) ; semi-transparent (`alpha 0.44`) pour le joueur |
+| **Niv. 6** | **Ronde argentée** | **`0`** (immobile) | `200` | `150` | `3000` | `1500` | — (produit destroyers) | **Usine à destroyer** fixe en orbite : cycle `2.0 s`, commence en Niv. 0 (`50%` sortie / `50%` upgrade), **plafonnée au Niv. 5** |
+| **Niv. 7** | **Ronde dorée** | `100` | `200` | `150` | `6000` | `3000` | — (usine interne `2×`) | **Étoile de la mort** mobile + hangar intégré (`100` vaisseaux) + super-arme |
 
 ### 5.3 Mécaniques spécifiques de l'Étoile de la Mort (Niv. 7)
 - **Usine interne `2×`** : suit exactement le cycle d'une usine planétaire (`1 → 16 → Niv. 0..7`), mais deux fois plus vite (`1.4 s` par cycle). Les petits vaisseaux produits utilisent `1/N` et remplissent son **hangar intégré de 100 places** (qui régénère et upgrade comme un hangar normal).
