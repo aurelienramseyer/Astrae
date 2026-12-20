@@ -84,11 +84,9 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 - Contre une comète : détruit la comète et perd **50 % de ses PV actuels** (`Math.floor(shieldHp * 0.5)`).
 
 ### 3.5 Canons
-- Chaque planète a par défaut **`1` canon planétaire intégré** dès le début du jeu qui agit tant que la planète a encore soit des vaisseaux alliés en orbite, soit un bouclier actif, soit les deux.
-- Ces défenses sont réparties sur toute la surface de la planète (elles peuvent tirer depuis n'importe quel point du périmètre vers la cible) :
-  - Attaque : **`36`**
-  - Portée de tir : **`100 px`** depuis la surface de la planète (`radius + 100 = 158 px` depuis le centre)
-  - Cadence de tir : **`1.0 s`**
+- Chaque planète dispose dès le début de **`1` canon planétaire intégré**, actif tant qu'elle conserve au moins un vaisseau allié en orbite ou un bouclier actif.
+- Quelle que soit leur position affichée sur la planète, **chaque canon couvre uniformément tout le pourtour à `300 px` de la surface** (`rayon + 300 = 358 px` depuis le centre, mesuré jusqu'au centre du vaisseau cible). Un ennemi à `80 px` de la surface peut donc être engagé par tous les canons prêts, même ceux représentés à l'opposé de la planète ; visuellement, le tir part du point du périmètre faisant face à la cible.
+- Attaque : **`36`** — Cadence : **`1.0 s`** — Détection : identique à la visibilité de la faction (ne révèle pas seul un Destroyer Niv. 5 camouflé).
 
 ### 3.6 Limite de bâtiments
 - Chaque planète a un nombre maximal possible de **`20` bâtiments** (usines + hangars + canons).
