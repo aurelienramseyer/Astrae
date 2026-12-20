@@ -123,6 +123,8 @@ export interface Translations {
   visibleFactories: string;
   visibleHangars: string;
   visibleCannons: string;
+  visibleMissileFactories: string;
+  visibleMissileLaunchers: string;
   hiddenRoster: string;
   hiddenShort: string;
   orbitalDestroyers: string;
@@ -132,13 +134,28 @@ export interface Translations {
   addFactory: string;
   addHangar: string;
   addCannon: string;
+  addMissileFactory: string;
+  addMissileLauncher: string;
   sellFactory: string;
   sellHangar: string;
   sellCannon: string;
+  sellMissileFactory: string;
+  sellMissileLauncher: string;
+  launchMissilesBtn: (count: number) => string;
+  launchMissilesShort: (count: number) => string;
+  launchingMissiles: (count: number) => string;
+  missileStorageLabel: (used: number, cap: number) => string;
   shieldActiveShort: (hp: number, max: number) => string;
   shieldActiveLong: (hp: number, max: number) => string;
   planetaryShield: string;
-  factoriesHeader: (f: number, h: number, c: number, max: number) => string;
+  factoriesHeader: (
+    f: number,
+    h: number,
+    c: number,
+    mf: number,
+    ml: number,
+    max: number
+  ) => string;
   shipsUnit: string;
   habUnit: string;
   // Help modal
@@ -183,11 +200,19 @@ export interface Translations {
   toastFactoryBuilt: (name: string) => string;
   toastHangarBuilt: (name: string) => string;
   toastCannonBuilt: (name: string) => string;
+  toastMissileFactoryBuilt: (name: string) => string;
+  toastMissileLauncherBuilt: (name: string) => string;
   toastBuildingLimitReached: (name: string, max: number) => string;
   toastBuildingLimitShort: (max: number) => string;
   toastFactorySold: (name: string, refund: number) => string;
   toastHangarSold: (name: string, refund: number) => string;
   toastCannonSold: (name: string, refund: number) => string;
+  toastMissileFactorySold: (name: string, refund: number) => string;
+  toastMissileLauncherSold: (name: string, refund: number) => string;
+  toastMissilesLaunched: (name: string, count: number) => string;
+  toastNuclearHitPlanet: (name: string) => string;
+  toastHydrogenHitPlanet: (name: string, count: number) => string;
+  toastCometDestroyedMissileBuilding: (name: string, isFactory: boolean) => string;
   toastShieldAlreadyFull: (name: string) => string;
   toastShieldActivated: (name: string) => string;
   toastDeathStarAlreadyReady: string;
@@ -331,6 +356,8 @@ const FR: Translations = {
   visibleFactories: 'Usines visibles',
   visibleHangars: 'Hangars visibles',
   visibleCannons: 'Canons visibles',
+  visibleMissileFactories: 'Fabriques missiles',
+  visibleMissileLaunchers: 'Lance-missiles',
   hiddenRoster: 'effectif masqué',
   hiddenShort: '?',
   orbitalDestroyers: 'Destroyers en orbite',
@@ -340,14 +367,22 @@ const FR: Translations = {
   addFactory: '+ Usine',
   addHangar: '+ Hangar',
   addCannon: '+ Canon',
+  addMissileFactory: '+ Fab. Missiles',
+  addMissileLauncher: '+ Lance-Miss.',
   sellFactory: 'Vendre Usine',
   sellHangar: 'Vendre Hangar',
   sellCannon: 'Vendre Canon',
+  sellMissileFactory: 'Vendre Fab. M.',
+  sellMissileLauncher: 'Vendre Lance.',
+  launchMissilesBtn: (count) => `Lancer les missiles (${count})`,
+  launchMissilesShort: (count) => `Missiles (${count})`,
+  launchingMissiles: (count) => `Lancement… (${count})`,
+  missileStorageLabel: (used, cap) => `Stock : ${used}/${cap}`,
   shieldActiveShort: (hp, max) => `Bouclier (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Bouclier actif (${hp}/${max})`,
   planetaryShield: 'Bouclier planétaire',
-  factoriesHeader: (f, h, c, max) =>
-    `U:${f} · H:${h} · C:${c} (${f + h + c}/${max})`,
+  factoriesHeader: (f, h, c, mf, ml, max) =>
+    `U:${f} H:${h} C:${c} FM:${mf} LM:${ml} (${f + h + c + mf + ml}/${max})`,
   shipsUnit: 'vaisseaux',
   habUnit: 'hab',
   helpHeader: 'Manuel tactique',
@@ -388,7 +423,7 @@ const FR: Translations = {
     "Les vaisseaux en hangar régénèrent (+100 % en 20 s) et gagnent +10 % à une stat toutes les 4 s (Tup). Au combat : +25 % d'attaque et +5 % PV max par élimination (chevrons à 200/300/400 %) et primes de 1, 4, 10, 25 pièces (100 Destroyer, 400 Usine orbitale, 2000 Étoile de la mort).",
   helpEconomyTitle: 'Économie, Canons & Bouclier planétaire',
   helpEconomyBody:
-    "Votre trésorerie est répartie à parts égales entre toutes vos planètes (max 20 bâtiments par planète : usines, hangars, canons). Toutes les 15 s, les inactifs augmentent de +10 %. Chaque planète commence avec 1 canon intégré (500 pièces pour en ajouter, 0 ouvrier, atq 36, portée 300 px depuis la surface, cadence 1 s) qui tire de partout tant qu'il reste des vaisseaux en orbite ou un bouclier actif. Le bouclier planétaire (1000 pièces, 3000 PV) bloque les ennemis après l'orbite et élimine les comètes pour 50 % de ses PV.",
+    "Votre trésorerie est répartie à parts égales entre toutes vos planètes (max 50 bâtiments par planète : usines, hangars, canons, fabriques et lance-missiles). Toutes les 15 s, les inactifs augmentent de +10 %. Chaque planète commence avec 1 canon intégré (500 pièces pour en ajouter, 0 ouvrier, atq 36, portée 300 px depuis la surface, cadence 1 s). Les fabriques à missiles (200 p., 50 hab.) produisent MB → MA → SM (bus de 5 MB) → MN (nucléaire, détruit 1 bâtiment) → MH (hydrogène, détruit 2 bâtiments) stockés dans les lance-missiles (100 places, 100 p., 20 hab.) et lancés manuellement à 1/0,05 s. Le bouclier planétaire (1000 pièces, 3000 PV) bloque la capture et détruit les comètes pour 50 % de ses PV.",
   helpCometsTitle: 'Comètes & Astéroïdes',
   helpCometsBody:
     "Les astéroïdes orbitent entre les planètes et détruisent les petits vaisseaux (ou infligent 50 % d'un Destroyer Niv. 0 aux gros). Les comètes traversent le système en ligne droite : elles détruisent 1 bâtiment et ses ouvriers sur une planète non protégée, pulvérisent les petits vaisseaux (-10 % vitesse) et infligent 200 % d'un Destroyer Niv. 0 aux destroyers/usines/Étoiles de la mort.",
@@ -402,6 +437,9 @@ const FR: Translations = {
   toastFactoryBuilt: (name) => `Nouvelle usine construite sur ${name}.`,
   toastHangarBuilt: (name) => `Nouveau hangar construit sur ${name}.`,
   toastCannonBuilt: (name) => `Nouveau canon installé sur ${name}.`,
+  toastMissileFactoryBuilt: (name) =>
+    `Fabrique à missiles construite sur ${name}.`,
+  toastMissileLauncherBuilt: (name) => `Lance-missiles installé sur ${name}.`,
   toastBuildingLimitReached: (name, max) =>
     `Limite de ${max} bâtiments atteinte sur ${name}.`,
   toastBuildingLimitShort: (max) => `Limite de ${max} bâtiments atteinte.`,
@@ -411,6 +449,18 @@ const FR: Translations = {
     `Hangar vendu sur ${name} (+${refund} pièces).`,
   toastCannonSold: (name, refund) =>
     `Canon vendu sur ${name} (+${refund} pièces).`,
+  toastMissileFactorySold: (name, refund) =>
+    `Fabrique à missiles vendue sur ${name} (+${refund} pièces).`,
+  toastMissileLauncherSold: (name, refund) =>
+    `Lance-missiles vendu sur ${name} (+${refund} pièces).`,
+  toastMissilesLaunched: (name, count) =>
+    `${count} missiles lancés depuis ${name} !`,
+  toastNuclearHitPlanet: (name) =>
+    `Impact nucléaire sur ${name} ! 1 bâtiment détruit.`,
+  toastHydrogenHitPlanet: (name, count) =>
+    `Impact à hydrogène sur ${name} ! ${count} bâtiment(s) détruit(s).`,
+  toastCometDestroyedMissileBuilding: (name, isFactory) =>
+    `Une comète a détruit ${isFactory ? 'une fabrique à missiles' : 'un lance-missiles'} sur ${name} !`,
   toastShieldAlreadyFull: (name) => `Bouclier déjà à 100% sur ${name}.`,
   toastShieldActivated: (name) => `Bouclier planétaire activé sur ${name} !`,
   toastDeathStarAlreadyReady:
@@ -567,6 +617,8 @@ const EN: Translations = {
   visibleFactories: 'Visible factories',
   visibleHangars: 'Visible hangars',
   visibleCannons: 'Visible cannons',
+  visibleMissileFactories: 'Missile factories',
+  visibleMissileLaunchers: 'Missile launchers',
   hiddenRoster: 'count hidden',
   hiddenShort: '?',
   orbitalDestroyers: 'Orbital destroyers',
@@ -576,14 +628,22 @@ const EN: Translations = {
   addFactory: '+ Factory',
   addHangar: '+ Hangar',
   addCannon: '+ Cannon',
+  addMissileFactory: '+ Missile Fac.',
+  addMissileLauncher: '+ Launcher',
   sellFactory: 'Sell Factory',
   sellHangar: 'Sell Hangar',
   sellCannon: 'Sell Cannon',
+  sellMissileFactory: 'Sell M. Fac.',
+  sellMissileLauncher: 'Sell Launch.',
+  launchMissilesBtn: (count) => `Launch missiles (${count})`,
+  launchMissilesShort: (count) => `Fire (${count})`,
+  launchingMissiles: (count) => `Launching… (${count})`,
+  missileStorageLabel: (used, cap) => `Storage: ${used}/${cap}`,
   shieldActiveShort: (hp, max) => `Shield (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Shield active (${hp}/${max})`,
   planetaryShield: 'Planetary shield',
-  factoriesHeader: (f, h, c, max) =>
-    `F:${f} · H:${h} · C:${c} (${f + h + c}/${max})`,
+  factoriesHeader: (f, h, c, mf, ml, max) =>
+    `F:${f} H:${h} C:${c} MF:${mf} ML:${ml} (${f + h + c + mf + ml}/${max})`,
   shipsUnit: 'ships',
   habUnit: 'pop',
   helpHeader: 'Tactical Manual',
@@ -623,7 +683,7 @@ const EN: Translations = {
     'Docked ships heal (+100% in 20s) and gain +10% to a stat every 4s (Tup). In combat: +25% attack and +5% max HP per kill (yellow chevrons at 200/300/400%) and bounties of 1, 4, 10, 25 coins (100 Destroyer, 400 Orbital Factory, 2000 Death Star).',
   helpEconomyTitle: 'Economy, Cannons & Planetary Shield',
   helpEconomyBody:
-    'Your treasury is split equally across your planets (max 20 buildings per planet: factories, hangars, cannons). Non-working citizens grow +10% every 15s. Each planet starts with 1 integrated cannon (500 coins to add, 0 workers, atk 36, range 300 px from surface, 1s cooldown) firing from anywhere as long as orbital ships or a shield remain. The planetary shield (1000 coins, 3000 HP) blocks capture and destroys incoming comets for 50% shield HP.',
+    'Your treasury is split equally across your planets (max 50 buildings per planet: factories, hangars, cannons, missile factories, launchers). Non-working citizens grow +10% every 15s. Each planet starts with 1 integrated cannon (500 coins, 0 workers, atk 36, range 300 px from surface, 1s cooldown). Missile factories (200c, 50 pop) produce MB → MA → SM (5-MB carrier) → MN (nuclear, destroys 1 building) → MH (hydrogen, destroys 2 buildings), stored in launchers (100 storage, 100c, 20 pop) and fired manually at 1/0.05s. Planetary shields (1000c, 3000 HP) block capture and comets.',
   helpCometsTitle: 'Comets & Asteroids',
   helpCometsBody:
     'Asteroids orbit safely between planets, destroying small ships (or dealing 50% Lv. 0 Destroyer HP to large units). Comets cut straight across space: they destroy 1 building and its workers on an unshielded planet, shatter small ships (-10% speed), and deal 200% Lv. 0 Destroyer HP to destroyers/factories/Death Stars.',
@@ -637,6 +697,8 @@ const EN: Translations = {
   toastFactoryBuilt: (name) => `New factory built on ${name}.`,
   toastHangarBuilt: (name) => `New hangar built on ${name}.`,
   toastCannonBuilt: (name) => `New cannon built on ${name}.`,
+  toastMissileFactoryBuilt: (name) => `Missile factory built on ${name}.`,
+  toastMissileLauncherBuilt: (name) => `Missile launcher built on ${name}.`,
   toastBuildingLimitReached: (name, max) =>
     `Building limit of ${max} reached on ${name}.`,
   toastBuildingLimitShort: (max) => `Building limit (${max}) reached.`,
@@ -644,6 +706,18 @@ const EN: Translations = {
     `Factory sold on ${name} (+${refund} coins).`,
   toastHangarSold: (name, refund) => `Hangar sold on ${name} (+${refund} coins).`,
   toastCannonSold: (name, refund) => `Cannon sold on ${name} (+${refund} coins).`,
+  toastMissileFactorySold: (name, refund) =>
+    `Missile factory sold on ${name} (+${refund} coins).`,
+  toastMissileLauncherSold: (name, refund) =>
+    `Missile launcher sold on ${name} (+${refund} coins).`,
+  toastMissilesLaunched: (name, count) =>
+    `${count} missiles launched from ${name}!`,
+  toastNuclearHitPlanet: (name) =>
+    `Nuclear hit on ${name}! 1 building destroyed.`,
+  toastHydrogenHitPlanet: (name, count) =>
+    `Hydrogen hit on ${name}! ${count} building(s) destroyed.`,
+  toastCometDestroyedMissileBuilding: (name, isFactory) =>
+    `A comet destroyed a ${isFactory ? 'missile factory' : 'missile launcher'} on ${name}!`,
   toastShieldAlreadyFull: (name) => `Shield already at 100% on ${name}.`,
   toastShieldActivated: (name) => `Planetary shield activated on ${name}!`,
   toastDeathStarAlreadyReady:
@@ -799,6 +873,8 @@ const DE: Translations = {
   visibleFactories: 'Sichtbare Fabriken',
   visibleHangars: 'Sichtbare Hangars',
   visibleCannons: 'Sichtbare Kanonen',
+  visibleMissileFactories: 'Raketenfabriken',
+  visibleMissileLaunchers: 'Raketenwerfer',
   hiddenRoster: 'Anzahl verborgen',
   hiddenShort: '?',
   orbitalDestroyers: 'Zerstörer im Orbit',
@@ -808,14 +884,22 @@ const DE: Translations = {
   addFactory: '+ Fabrik',
   addHangar: '+ Hangar',
   addCannon: '+ Kanone',
+  addMissileFactory: '+ Rak.-Fabrik',
+  addMissileLauncher: '+ Werfer',
   sellFactory: 'Fabrik verkaufen',
   sellHangar: 'Hangar verkaufen',
   sellCannon: 'Kanone verkaufen',
+  sellMissileFactory: 'R.-Fabr. verk.',
+  sellMissileLauncher: 'Werfer verk.',
+  launchMissilesBtn: (count) => `Raketen starten (${count})`,
+  launchMissilesShort: (count) => `Start (${count})`,
+  launchingMissiles: (count) => `Startet… (${count})`,
+  missileStorageLabel: (used, cap) => `Lager: ${used}/${cap}`,
   shieldActiveShort: (hp, max) => `Schild (${hp}/${max})`,
   shieldActiveLong: (hp, max) => `Schild aktiv (${hp}/${max})`,
   planetaryShield: 'Planetarer Schild',
-  factoriesHeader: (f, h, c, max) =>
-    `F:${f} · H:${h} · K:${c} (${f + h + c}/${max})`,
+  factoriesHeader: (f, h, c, mf, ml, max) =>
+    `F:${f} H:${h} K:${c} RF:${mf} RW:${ml} (${f + h + c + mf + ml}/${max})`,
   shipsUnit: 'Schiffe',
   habUnit: 'Einw.',
   helpHeader: 'Taktisches Handbuch',
@@ -855,7 +939,7 @@ const DE: Translations = {
     'Schiffe im Hangar regenerieren (+100 % in 20 s) und erhalten alle 4 s (Tup) +10 % auf ein Attribut. Im Kampf: +25 % Angriff und +5 % max. LP pro Abschuss (gelbe Chevrons bei 200/300/400 %) und Prämien von 1, 4, 10, 25 Münzen (100 Zerstörer, 400 Orbitale Fabrik, 2000 Todesstern).',
   helpEconomyTitle: 'Wirtschaft, Kanonen & Planetarer Schild',
   helpEconomyBody:
-    'Die Kasse wird gleichmäßig auf alle eigenen Planeten verteilt (max. 20 Gebäude pro Planet: Fabriken, Hangars, Kanonen). Nicht arbeitende Bevölkerung wächst alle 15 s um +10 %. Jeder Planet startet mit 1 integrierten Kanone (500 Münzen für weitere, 0 Arbeiter, Ang. 36, Reichweite 300 px ab Oberfläche, 1 s Kadenz), die aktiv ist solange Orbitalschiffe oder ein Schild bestehen. Der Planetare Schild (1000 M., 3000 LP) schützt nach dem Orbit und blockt Kometen für 50 % Schild-LP.',
+    'Die Kasse wird gleichmäßig auf alle eigenen Planeten verteilt (max. 50 Gebäude pro Planet: Fabriken, Hangars, Kanonen, Raketenfabriken, Werfer). Nicht arbeitende Bevölkerung wächst alle 15 s um +10 %. Jeder Planet startet mit 1 Kanone (500 M., 0 Arb., Ang. 36, Reichweite 300 px ab Oberfläche). Raketenfabriken (200 M., 50 Einw.) bauen MB → MA → SM (5 MB-Träger) → MN (Nuklear, zerstört 1 Gebäude) → MH (Wasserstoff, zerstört 2 Gebäude) für Raketenwerfer (100 Lager, 100 M., 20 Einw.), manueller Start mit 1/0,05 s. Planetarer Schild (1000 M., 3000 LP) schützt vor Eroberung und Kometen.',
   helpCometsTitle: 'Kometen & Asteroiden',
   helpCometsBody:
     'Asteroiden kreisen zwischen Planetenbahnen und zerstören kleine Schiffe (50 % St.-0-Zerstörer-LP an großen). Kometen durchqueren das System geradlinig: zerstören 1 Gebäude samt Arbeitern auf ungeschützten Planeten, vernichten kleine Schiffe (-10 % Tempo) und fügen Großkampfschiffen 200 % St.-0-Zerstörer-LP zu.',
@@ -870,6 +954,8 @@ const DE: Translations = {
   toastFactoryBuilt: (name) => `Neue Fabrik auf ${name} gebaut.`,
   toastHangarBuilt: (name) => `Neuer Hangar auf ${name} gebaut.`,
   toastCannonBuilt: (name) => `Neue Kanone auf ${name} installiert.`,
+  toastMissileFactoryBuilt: (name) => `Raketenfabrik auf ${name} gebaut.`,
+  toastMissileLauncherBuilt: (name) => `Raketenwerfer auf ${name} installiert.`,
   toastBuildingLimitReached: (name, max) =>
     `Gebäudelimit von ${max} auf ${name} erreicht.`,
   toastBuildingLimitShort: (max) => `Gebäudelimit (${max}) erreicht.`,
@@ -879,6 +965,18 @@ const DE: Translations = {
     `Hangar auf ${name} verkauft (+${refund} Münzen).`,
   toastCannonSold: (name, refund) =>
     `Kanone auf ${name} verkauft (+${refund} Münzen).`,
+  toastMissileFactorySold: (name, refund) =>
+    `Raketenfabrik auf ${name} verkauft (+${refund} Münzen).`,
+  toastMissileLauncherSold: (name, refund) =>
+    `Raketenwerfer auf ${name} verkauft (+${refund} Münzen).`,
+  toastMissilesLaunched: (name, count) =>
+    `${count} Raketen von ${name} gestartet!`,
+  toastNuclearHitPlanet: (name) =>
+    `Nukleartreffer auf ${name}! 1 Gebäude zerstört.`,
+  toastHydrogenHitPlanet: (name, count) =>
+    `Wasserstofftreffer auf ${name}! ${count} Gebäude zerstört.`,
+  toastCometDestroyedMissileBuilding: (name, isFactory) =>
+    `Ein Komet hat ${isFactory ? 'eine Raketenfabrik' : 'einen Raketenwerfer'} auf ${name} zerstört!`,
   toastShieldAlreadyFull: (name) => `Schild auf ${name} bereits bei 100 %.`,
   toastShieldActivated: (name) => `Planetarer Schild auf ${name} aktiviert!`,
   toastDeathStarAlreadyReady:

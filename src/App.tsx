@@ -678,6 +678,12 @@ export default function App() {
                 onBuyCannon={(id) =>
                   controllerRef.current?.buyBuilding(id, 'CANNON')
                 }
+                onBuyMissileFactory={(id) =>
+                  controllerRef.current?.buyBuilding(id, 'MISSILE_FACTORY')
+                }
+                onBuyMissileLauncher={(id) =>
+                  controllerRef.current?.buyBuilding(id, 'MISSILE_LAUNCHER')
+                }
                 onSellFactory={(id) =>
                   controllerRef.current?.sellBuilding(id, 'FACTORY')
                 }
@@ -686,6 +692,15 @@ export default function App() {
                 }
                 onSellCannon={(id) =>
                   controllerRef.current?.sellBuilding(id, 'CANNON')
+                }
+                onSellMissileFactory={(id) =>
+                  controllerRef.current?.sellBuilding(id, 'MISSILE_FACTORY')
+                }
+                onSellMissileLauncher={(id) =>
+                  controllerRef.current?.sellBuilding(id, 'MISSILE_LAUNCHER')
+                }
+                onLaunchMissiles={(id) =>
+                  controllerRef.current?.launchAllMissiles(id)
                 }
                 onBuyShield={(id) =>
                   controllerRef.current?.buyPlanetShield(id)

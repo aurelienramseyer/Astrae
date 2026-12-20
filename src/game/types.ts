@@ -33,6 +33,16 @@ export type UpgradeStat = 'speed' | 'attack' | 'hp';
 export type DestroyerLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type FactoryDestroyerBay = -1 | DestroyerLevel;
 
+export type BuildingType =
+  | 'FACTORY'
+  | 'HANGAR'
+  | 'CANNON'
+  | 'MISSILE_FACTORY'
+  | 'MISSILE_LAUNCHER';
+
+export type MissileType = 'MB' | 'MA' | 'SM' | 'MN' | 'MH';
+export type MissileTier = 0 | 1 | 2 | 3 | 4;
+
 export interface Ship {
   id: string;
   ownerId: FactionId;
@@ -111,6 +121,58 @@ export interface Cannon {
   cooldown: number;
 }
 
+export interface MissileFactory {
+  id: string;
+  planetId: string;
+  localX: number;
+  localY: number;
+  storedCount: number;
+  tier: MissileTier; // 0=MB, 1=MA, 2=SM, 3=MN, 4=MH
+  cycleTimer: number;
+  onStrike: boolean;
+}
+
+export interface MissileLauncher {
+  id: string;
+  planetId: string;
+  localX: number;
+  localY: number;
+  capacity: number;
+  missiles: MissileType[];
+  onStrike: boolean;
+}
+
+export interface ActiveMissile {
+  id: string;
+  type: MissileType;
+  ownerId: FactionId;
+  originPlanetId: string | null;
+  x: number;
+  y: number;
+  angle: number;
+  speed: number;
+  attack: number;
+  hp: number;
+  maxHp: number;
+  targetShipId: string | null;
+  targetMissileId: string | null;
+  targetPlanetId: string | null;
+  hitFlash: number;
+  smState?: 'OUTBOUND' | 'RELEASING' | 'RETURNING' | 'RELOADING';
+  smPayload: number;
+  smReleaseTimer: number;
+  age: number;
+}
+
+export interface NuclearEffect {
+  x: number;
+  y: number;
+  kind: 'MN_PLANET' | 'MH_PLANET' | 'MN_SPACE' | 'MH_SPACE';
+  maxRadius: number;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface Planet {
   id: string;
   name: string;
@@ -130,6 +192,10 @@ export interface Planet {
   factories: Factory[];
   hangars: Hangar[];
   cannons: Cannon[];
+  missileFactories: MissileFactory[];
+  missileLaunchers: MissileLauncher[];
+  missileLaunchQueue: MissileType[];
+  missileLaunchTimer: number;
   hasShield: boolean;
   shieldHp: number;
   maxShieldHp: number;
@@ -248,6 +314,24 @@ export interface PlanetHudSummary {
     onStrike: boolean;
     upgradedCount: number;
   }[];
+  missileFactories: {
+    id: string;
+    storedCount: number;
+    tier: MissileTier;
+    progress: number;
+    onStrike: boolean;
+  }[];
+  missileLaunchers: {
+    id: string;
+    used: number;
+    capacity: number;
+    onStrike: boolean;
+  }[];
+  totalMissilesCount: number;
+  missileStorageUsed: number;
+  missileStorageCapacity: number;
+  missileLaunchQueueCount: number;
+  missileCounts: Record<MissileType, number>;
 }
 
 export interface SelectionSummary {

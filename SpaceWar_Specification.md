@@ -52,7 +52,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
   - Rayon de la planète (surface) : **`58 px`**
   - Zone orbitale des vaisseaux : de **`78 px` à `110 px`** du centre de la planète (`orbitZoneRadius = 110 px`)
   - Vitesse angulaire orbitale : $\omega = \dfrac{0.045}{(orbitRadius / 285)^{1.15}}\ \text{rad/s}$ (les planètes éloignées tournent plus lentement).
-- **État initial de chaque planète** : `1` usine, `1` hangar, `1` canon, `1000` pièces, `1000` habitants, `N = 3`.
+- **État initial de chaque planète** : `1` usine, `1` hangar, `1` canon, `0` fabrique à missiles, `0` lance-missiles, `1000` pièces, `1000` habitants, `N = 3`.
 
 ---
 
@@ -64,18 +64,20 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 
 ### 3.2 Revenus, Salaires et Coûts
 - **Revenu d'un habitant sans emploi** : **`+0.06 pièce/s`**
-- **Salaire d'un travailleur actif** (usine ou hangar non en grève) : **`-0.06 pièce/s`**
+- **Salaire d'un travailleur actif** (usine, hangar, fabrique à missiles ou lance-missiles non en grève) : **`-0.06 pièce/s`**
 - **Croissance de population** : **`+10 %`** toutes les **`15.0 s`** sur les personnes qui ne travaillent pas (`Math.round(inactifs × 0.1)`). Les travailleurs n'augmentent pas. `[Choix d'implémentation]` Plafond technique à `1 000 000 000`.
 - **Achats et main-d'œuvre** :
   - **Usine** : **`400 pièces`** `[Choix d'implémentation]` + **`100` ouvriers**
   - **Hangar** : **`250 pièces`** `[Choix d'implémentation]` + **`50` ouvriers**
   - **Bouclier planétaire** : **`1000 pièces`** + `0` ouvrier
   - **Canon** : **`500 pièces`** + `0` ouvrier
-- **Vente de bâtiment** : remboursement à **50 %** (`200` pièces pour une usine, `125` pièces pour un hangar, `250` pièces pour un canon) ; les ouvriers redeviennent disponibles.
+  - **Fabrique à missiles** : **`200 pièces`** + **`50` ouvriers**
+  - **Lance-missiles** : **`100 pièces`** + **`20` ouvriers**
+- **Vente de bâtiment** : remboursement à **50 %** (`200` pièces pour une usine, `125` pièces pour un hangar, `250` pièces pour un canon, `100` pièces pour une fabrique à missiles, `50` pièces pour un lance-missiles) ; les ouvriers redeviennent disponibles.
 
 ### 3.3 Grèves et Reprise
-- Quand la trésorerie totale d'une faction atteint `0`, toutes ses usines et hangars passent **en grève** (`onStrike = true`) : production, envoi en orbite et salaires s'arrêtent (`0` dépense), tandis que les inactifs continuent à générer `+0.06 pièce/s`. Les vaisseaux déjà dans l'espace ne sont pas affectés.
-- `[Choix d'implémentation]` **Reprise progressive** : dès que la trésorerie atteint **`45 pièces`** (`STRIKE_RESUME_BUFFER`), les bâtiments reprennent le travail **un par un toutes les `0.75 s`** (hangars puis usines).
+- Quand la trésorerie totale d'une faction atteint `0`, toutes ses usines, hangars, fabriques à missiles et lance-missiles passent **en grève** (`onStrike = true`) : production, envoi en orbite et salaires s'arrêtent (`0` dépense), tandis que les inactifs continuent à générer `+0.06 pièce/s`. Les vaisseaux déjà dans l'espace ne sont pas affectés.
+- `[Choix d'implémentation]` **Reprise progressive** : dès que la trésorerie atteint **`45 pièces`** (`STRIKE_RESUME_BUFFER`), les bâtiments reprennent le travail **un par un toutes les `0.75 s`** (hangars, lance-missiles, usines, puis fabriques à missiles).
 
 ### 3.4 Bouclier planétaire
 - Coût : **`1000 pièces`**, PV max : **`3000 PV`**.
@@ -89,7 +91,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 - Attaque : **`36`** — Cadence : **`1.0 s`** — Détection : identique à la visibilité de la faction (ne révèle pas seul un Destroyer Niv. 5 camouflé).
 
 ### 3.6 Limite de bâtiments
-- Chaque planète a un nombre maximal possible de **`20` bâtiments** (usines + hangars + canons).
+- Chaque planète a un nombre maximal possible de **`50` bâtiments** (usines + hangars + canons + fabriques à missiles + lance-missiles).
 
 ---
 
@@ -123,6 +125,36 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 - **Bonus d'élimination et Chevrons** :
   - Chaque élimination augmente l'attaque du tireur de **`+25 %` de son attaque de base** et ses PV max & actuels de **`+5 %` de ses PV max de base**.
   - Chevrons jaunes affichés à : **`200 %`** (`1` chevron), **`300 %`** (`2` chevrons), **`400 %`** (`3` chevrons).
+
+### 4.4 Fabriques à missiles
+- **Durée d'un cycle de fabrique** : **`1.0 s`**.
+- À chaque cycle :
+  - `0` missile stocké → passe à `1` missile de base `MB`.
+  - Entre `1` et `7` → `50 %` d'envoyer les missiles à un lance-missiles, `50 %` de doubler (`×2`, max `8`).
+  - À `8`, les missiles se renforcent à chaque étape :
+    - étape 1 → `50 %` d'envoyer les `8 MB` à un lance-missiles, `50 %` de devenir des missiles d'assaut `MA`
+    - étape 2 → `50 %` d'envoyer les `8 MA` à un lance-missiles, `50 %` de devenir des split-missiles `SM`
+    - étape 3 → `50 %` d'envoyer les `8 SM` à un lance-missiles, `50 %` de devenir des missiles nucléaires `MN`
+    - étape 4 → `50 %` d'envoyer les `8 MN` à un lance-missiles, `50 %` de devenir des missiles à hydrogène `MH`
+    - étape 5 → `100 %` d'envoyer les `8 MH` à un lance-missiles
+
+### 4.5 Lance-missiles
+- **Capacité d'un lance-missiles** : **`100` unités de stockage** (pondérées par le coût de stockage de chaque missile). En cas de saturation, redirection vers un autre lance-missiles libre de la planète, puis tir immédiat vers une cible ennemie.
+- **Brouillard sur les lance-missiles** : le contenu exact des lance-missiles ennemis reste masqué (`?`) pour le joueur comme pour les IA.
+- **Lancement des missiles** : le lancement est manuel par clic sur un bouton dédié. Ce clic met en file d'attente tous les missiles stockés sur la planète et les tire à la cadence de **`1` missile toutes les `0.05 s`**.
+
+### 4.6 Caractéristiques des missiles
+- **MB — Missile de base** : stockage `1`, attaque `50`, PV max `1`, vitesse `200 px/s`, cible tous vaisseaux et missiles ennemis.
+- **MA — Missile d'assaut** : stockage `2`, attaque `100`, PV max `1`, vitesse `300 px/s`, cible tous vaisseaux et missiles ennemis avec priorité sur les versions avancées de missiles, destroyers et Étoiles de la mort.
+- **SM — Split-Missile** (bus à MB) : stockage `3`, attaque `0`, PV max `30`, vitesse `180 px/s`, cible la flotte ennemie la plus proche.
+  - À moins de `200 px` d'un ennemi, libère `5 MB` à la cadence de `1` toutes les `0.05 s`, puis fait demi-tour vers sa planète d'origine.
+  - Arrivé sur sa planète, est réparé à `100 %` et rechargé avec `5 MB` pris sur le stock des lance-missiles (attend sur la planète si moins de `5 MB` sont disponibles).
+- **MN — Missile Nucléaire** : stockage `5`, attaque `500`, PV max `50`, vitesse `170 px/s`, cible les destroyers et les bâtiments de planètes ennemies (priorité sur les bâtiments).
+  - Impact sur une planète : détruit immédiatement **`1` bâtiment**, champignon nucléaire avec symbole de danger nucléaire (`☢`) et son spécifique.
+  - Explosion dans l'espace (sur un destroyer ou détruit par un tir ennemi) : déflagration circulaire visible et audible infligeant **`100`** de dégâts à tout vaisseau ami ou ennemi dans un rayon de **`100 px`**.
+- **MH — Missile à Hydrogène** : stockage `10`, attaque `2000`, PV max `100`, vitesse `170 px/s`, cible les bâtiments uniquement.
+  - Impact sur une planète : détruit immédiatement **`2` bâtiments**, champignon nucléaire plus grand avec symbole d'atome (noyau et 3 orbites électroniques), et bruit plus sourd **`2×` plus long** que le MN.
+  - Explosion dans l'espace : déflagration circulaire infligeant **`500`** de dégâts à tout vaisseau ami ou ennemi dans un rayon de **`200 px`**.
 
 ---
 
@@ -210,7 +242,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
   - Achète le bouclier (hors `Normale`) si `>= 2` usines et trésor `>= 1450` pièces.
   - Construit jusqu'à `3` usines (`Normale`) ou `5` usines (`Tactique`/`Acharnée`) si trésor `>= 560` et `100` ouvriers libres.
   - Construit jusqu'à `3` hangars si un hangar dépasse `65` vaisseaux, trésor `>= 390` et `50` ouvriers libres.
-  - Construit jusqu'à `2` (`Normale`), `3` (`Tactique`) ou `4` (`Acharnée`) canons si `>= 2` usines et trésor `>= 700` pièces, dans la limite des `20` bâtiments par planète.
+  - Construit jusqu'à `2` (`Normale`), `3` (`Tactique`) ou `4` (`Acharnée`) canons si `>= 2` usines et trésor `>= 700` pièces, dans la limite des `50` bâtiments par planète.
 - **Décisions d'attaque** :
   - Seuil de puissance orbitale minimal : `24` (`Normale`), `18` (`Tactique`), `14` (`Acharnée`), avec au moins `10` vaisseaux mobiles.
   - Déploie la moitié des hangars s'il y a plus de `12` vaisseaux dont au moins 1 vétéran (`>= 4 s`).

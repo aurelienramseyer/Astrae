@@ -1,4 +1,4 @@
-import { FactionId, FactionMeta } from './types';
+import { FactionId, FactionMeta, MissileTier, MissileType } from './types';
 
 export const FACTIONS: Record<FactionId, FactionMeta> = {
   PLAYER: {
@@ -75,12 +75,16 @@ export const STARTING_POPULATION = 1000;
 export const FACTORY_COST = 400;
 export const HANGAR_COST = 250;
 export const CANNON_COST = 500;
+export const MISSILE_FACTORY_COST = 200;
+export const MISSILE_LAUNCHER_COST = 100;
 export const PLANET_SHIELD_COST = 1000;
 export const STARTING_CANNONS = 1;
-export const MAX_BUILDINGS_PER_PLANET = 20;
+export const MAX_BUILDINGS_PER_PLANET = 50;
 export const FACTORY_WORKERS = 100;
 export const HANGAR_WORKERS = 50;
 export const CANNON_WORKERS = 0;
+export const MISSILE_FACTORY_WORKERS = 50;
+export const MISSILE_LAUNCHER_WORKERS = 20;
 export const IDLE_INCOME_PER_SEC = 0.06;
 export const WORKER_WAGE_PER_SEC = 0.06;
 export const POPULATION_GROWTH_INTERVAL = 15.0;
@@ -155,3 +159,40 @@ export const PLANET_RADIUS = 58;
 export const ORBIT_ZONE_MIN = 78;
 export const ORBIT_ZONE_MAX = 110;
 export const DEFAULT_ASTEROID_COUNT = 15;
+
+// Missiles & Missile Buildings
+export const MISSILE_FACTORY_CYCLE_DURATION = 1.0;
+export const MISSILE_FACTORY_MAX_BATCH = 8;
+export const MISSILE_LAUNCHER_CAPACITY = 100;
+export const MISSILE_LAUNCH_INTERVAL = 0.05;
+export const SM_RELEASE_RANGE = 200;
+export const SM_RELEASE_INTERVAL = 0.05;
+export const SM_PAYLOAD_MB = 5;
+export const MN_SPACE_BLAST_RADIUS = 100;
+export const MN_SPACE_BLAST_DAMAGE = 100;
+export const MH_SPACE_BLAST_RADIUS = 200;
+export const MH_SPACE_BLAST_DAMAGE = 500;
+
+export const MISSILE_TYPES_BY_TIER: MissileType[] = [
+  'MB',
+  'MA',
+  'SM',
+  'MN',
+  'MH',
+];
+
+export interface MissileSpec {
+  tier: MissileTier;
+  storage: number;
+  attack: number;
+  maxHp: number;
+  speed: number;
+}
+
+export const MISSILE_SPECS: Record<MissileType, MissileSpec> = {
+  MB: { tier: 0, storage: 1, attack: 50, maxHp: 1, speed: 200 },
+  MA: { tier: 1, storage: 2, attack: 100, maxHp: 1, speed: 300 },
+  SM: { tier: 2, storage: 3, attack: 0, maxHp: 30, speed: 180 },
+  MN: { tier: 3, storage: 5, attack: 500, maxHp: 50, speed: 170 },
+  MH: { tier: 4, storage: 10, attack: 2000, maxHp: 100, speed: 170 },
+};

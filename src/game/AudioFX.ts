@@ -8,6 +8,7 @@ class SoundEngine {
   private musicGain: GainNode | null = null;
   private lastLaserTime = 0;
   private lastExplosionTime = 0;
+  private lastMissileTime = 0;
 
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
@@ -408,6 +409,59 @@ class SoundEngine {
       gain.connect(ctx.destination);
       osc.start(t + idx * 0.06);
       osc.stop(t + 0.9);
+    });
+  }
+
+  public playMissileLaunch() {
+    const nowMs = performance.now();
+    if (nowMs - this.lastMissileTime < 45) return;
+    this.lastMissileTime = nowMs;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(140, t + 0.11);
+    gain.gain.setValueAtTime(0.04, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.13);
+  }
+
+  public playNuclearExplosion(isHydrogen: boolean) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    // Hydrogen bomb is deeper and 2x longer than nuclear missile
+    const duration = isHydrogen ? 1.5 : 0.75;
+    const freqs = isHydrogen ? [68, 42, 118] : [128, 76, 210];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 2 ? 'triangle' : 'sawtooth';
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(isHydrogen ? 240 : 480, t);
+      filter.frequency.exponentialRampToValueAtTime(60, t + duration);
+
+      osc.frequency.setValueAtTime(f, t + idx * 0.04);
+      osc.frequency.exponentialRampToValueAtTime(
+        isHydrogen ? 16 : 24,
+        t + duration
+      );
+      gain.gain.setValueAtTime(isHydrogen ? 0.14 : 0.11, t + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + idx * 0.04);
+      osc.stop(t + duration + 0.04);
     });
   }
 }

@@ -42,7 +42,21 @@ import {
   IDLE_INCOME_PER_SEC,
   MAX_BUILDINGS_PER_PLANET,
   MAX_N_RATIO,
+  MH_SPACE_BLAST_DAMAGE,
+  MH_SPACE_BLAST_RADIUS,
   MIN_N_RATIO,
+  MISSILE_FACTORY_COST,
+  MISSILE_FACTORY_CYCLE_DURATION,
+  MISSILE_FACTORY_MAX_BATCH,
+  MISSILE_FACTORY_WORKERS,
+  MISSILE_LAUNCHER_CAPACITY,
+  MISSILE_LAUNCHER_COST,
+  MISSILE_LAUNCHER_WORKERS,
+  MISSILE_LAUNCH_INTERVAL,
+  MISSILE_SPECS,
+  MISSILE_TYPES_BY_TIER,
+  MN_SPACE_BLAST_DAMAGE,
+  MN_SPACE_BLAST_RADIUS,
   ORBITAL_CAPACITY,
   ORBIT_STEP,
   ORBIT_ZONE_MAX,
@@ -54,6 +68,9 @@ import {
   PLANET_SURFACE_TINTS,
   POPULATION_GROWTH_INTERVAL,
   POPULATION_GROWTH_RATE,
+  SM_PAYLOAD_MB,
+  SM_RELEASE_INTERVAL,
+  SM_RELEASE_RANGE,
   STANDARD_FIRE_COOLDOWN,
   STANDARD_RANGE,
   STAR_RADIUS,
@@ -68,7 +85,9 @@ import {
 import { audioFX } from './AudioFX';
 import { getStoredLanguage, getTranslations } from '../i18n';
 import {
+  ActiveMissile,
   Asteroid,
+  BuildingType,
   Comet,
   DestroyerLevel,
   DifficultyLevel,
@@ -82,6 +101,9 @@ import {
   HudSnapshot,
   Language,
   LaserEffect,
+  MissileTier,
+  MissileType,
+  NuclearEffect,
   ParticleBurst,
   Planet,
   Ship,
@@ -107,6 +129,7 @@ export class SpaceWarSimulation {
 
   public planets: Planet[] = [];
   public spaceShips: Ship[] = []; // Ships in ORBIT or TRANSIT
+  public activeMissiles: ActiveMissile[] = [];
   public comets: Comet[] = [];
   public asteroids: Asteroid[] = [];
   public selectedShipIds: Set<string> = new Set();
@@ -115,6 +138,7 @@ export class SpaceWarSimulation {
   public lasers: LaserEffect[] = [];
   public particles: ParticleBurst[] = [];
   public shockwaves: ShockwaveEffect[] = [];
+  public nuclearEffects: NuclearEffect[] = [];
   public floatingLabels: FloatingLabel[] = [];
 
   public stats: GameStats = {
@@ -154,12 +178,14 @@ export class SpaceWarSimulation {
     this.speedMultiplier = 1;
     this.planets = [];
     this.spaceShips = [];
+    this.activeMissiles = [];
     this.comets = [];
     this.asteroids = [];
     this.selectedShipIds.clear();
     this.lasers = [];
     this.particles = [];
     this.shockwaves = [];
+    this.nuclearEffects = [];
     this.floatingLabels = [];
     this.toastMessage = null;
     this.toastTimer = 0;
@@ -215,6 +241,10 @@ export class SpaceWarSimulation {
         factories: [],
         hangars: [],
         cannons: [],
+        missileFactories: [],
+        missileLaunchers: [],
+        missileLaunchQueue: [],
+        missileLaunchTimer: 0,
         hasShield: false,
         shieldHp: 0,
         maxShieldHp: PLANET_SHIELD_MAX_HP,
@@ -359,6 +389,36 @@ export class SpaceWarSimulation {
         const dist = hCount > 4 && idx % 2 === 1 ? 20 : 34;
         h.localX = Math.cos(angle) * dist + 6;
         h.localY = Math.sin(angle) * dist;
+      }
+    });
+
+    const mfCount = planet.missileFactories.length;
+    planet.missileFactories.forEach((mf, idx) => {
+      if (mfCount === 1) {
+        mf.localX = 20;
+        mf.localY = -20;
+      } else {
+        const angle =
+          -Math.PI * 0.45 +
+          (idx / Math.max(1, mfCount - 1)) * Math.PI * 0.42;
+        const dist = mfCount > 3 && idx % 2 === 1 ? 28 : 42;
+        mf.localX = Math.cos(angle) * dist;
+        mf.localY = Math.sin(angle) * dist;
+      }
+    });
+
+    const mlCount = planet.missileLaunchers.length;
+    planet.missileLaunchers.forEach((ml, idx) => {
+      if (mlCount === 1) {
+        ml.localX = -18;
+        ml.localY = 24;
+      } else {
+        const angle =
+          Math.PI * 0.62 +
+          (idx / Math.max(1, mlCount - 1)) * Math.PI * 0.42;
+        const dist = mlCount > 3 && idx % 2 === 1 ? 28 : 42;
+        ml.localX = Math.cos(angle) * dist;
+        ml.localY = Math.sin(angle) * dist;
       }
     });
   }
@@ -710,13 +770,71 @@ export class SpaceWarSimulation {
     return (
       planet.factories.length +
       planet.hangars.length +
-      planet.cannons.length
+      planet.cannons.length +
+      planet.missileFactories.length +
+      planet.missileLaunchers.length
     );
+  }
+
+  public getPlanetWorkersUsed(planet: Planet, activeOnly = false): number {
+    const f = activeOnly
+      ? planet.factories.filter((b) => !b.onStrike).length
+      : planet.factories.length;
+    const h = activeOnly
+      ? planet.hangars.filter((b) => !b.onStrike).length
+      : planet.hangars.length;
+    const mf = activeOnly
+      ? planet.missileFactories.filter((b) => !b.onStrike).length
+      : planet.missileFactories.length;
+    const ml = activeOnly
+      ? planet.missileLaunchers.filter((b) => !b.onStrike).length
+      : planet.missileLaunchers.length;
+    return (
+      f * FACTORY_WORKERS +
+      h * HANGAR_WORKERS +
+      mf * MISSILE_FACTORY_WORKERS +
+      ml * MISSILE_LAUNCHER_WORKERS
+    );
+  }
+
+  public getLauncherStorageUsed(launcher: { missiles: MissileType[] }): number {
+    let used = 0;
+    for (const m of launcher.missiles) {
+      used += MISSILE_SPECS[m].storage;
+    }
+    return used;
+  }
+
+  public getPlanetMissileStorage(planet: Planet): {
+    used: number;
+    capacity: number;
+    totalCount: number;
+    counts: Record<MissileType, number>;
+  } {
+    const counts: Record<MissileType, number> = {
+      MB: 0,
+      MA: 0,
+      SM: 0,
+      MN: 0,
+      MH: 0,
+    };
+    let used = 0;
+    let capacity = 0;
+    let totalCount = 0;
+    for (const ml of planet.missileLaunchers) {
+      capacity += ml.capacity;
+      for (const m of ml.missiles) {
+        counts[m]++;
+        used += MISSILE_SPECS[m].storage;
+        totalCount++;
+      }
+    }
+    return { used, capacity, totalCount, counts };
   }
 
   public buyBuilding(
     planetId: string,
-    type: 'FACTORY' | 'HANGAR' | 'CANNON'
+    type: BuildingType
   ): { ok: boolean; reason?: string } {
     const planet = this.planets.find((p) => p.id === planetId);
     if (!planet || planet.ownerId !== 'PLAYER') {
@@ -737,16 +855,22 @@ export class SpaceWarSimulation {
         ? FACTORY_COST
         : type === 'HANGAR'
         ? HANGAR_COST
-        : CANNON_COST;
+        : type === 'CANNON'
+        ? CANNON_COST
+        : type === 'MISSILE_FACTORY'
+        ? MISSILE_FACTORY_COST
+        : MISSILE_LAUNCHER_COST;
     const reqWorkers =
       type === 'FACTORY'
         ? FACTORY_WORKERS
         : type === 'HANGAR'
         ? HANGAR_WORKERS
-        : CANNON_WORKERS;
-    const currentWorkers =
-      planet.factories.length * FACTORY_WORKERS +
-      planet.hangars.length * HANGAR_WORKERS;
+        : type === 'CANNON'
+        ? CANNON_WORKERS
+        : type === 'MISSILE_FACTORY'
+        ? MISSILE_FACTORY_WORKERS
+        : MISSILE_LAUNCHER_WORKERS;
+    const currentWorkers = this.getPlanetWorkersUsed(planet, false);
 
     if (reqWorkers > 0 && planet.population - currentWorkers < reqWorkers) {
       this.showToast(this.tr.toastInsufficientWorkforce(planet.name));
@@ -778,11 +902,32 @@ export class SpaceWarSimulation {
         ships: [],
         onStrike: false,
       });
-    } else {
+    } else if (type === 'CANNON') {
       planet.cannons.push({
         id: uid('can'),
         planetId: planet.id,
         cooldown: 0,
+      });
+    } else if (type === 'MISSILE_FACTORY') {
+      planet.missileFactories.push({
+        id: uid('mf'),
+        planetId: planet.id,
+        localX: 0,
+        localY: 0,
+        storedCount: 0,
+        tier: 0,
+        cycleTimer: 0,
+        onStrike: false,
+      });
+    } else {
+      planet.missileLaunchers.push({
+        id: uid('ml'),
+        planetId: planet.id,
+        localX: 0,
+        localY: 0,
+        capacity: MISSILE_LAUNCHER_CAPACITY,
+        missiles: [],
+        onStrike: false,
       });
     }
     this.recomputeBuildingPositions(planet);
@@ -792,14 +937,18 @@ export class SpaceWarSimulation {
         ? this.tr.toastFactoryBuilt(planet.name)
         : type === 'HANGAR'
         ? this.tr.toastHangarBuilt(planet.name)
-        : this.tr.toastCannonBuilt(planet.name)
+        : type === 'CANNON'
+        ? this.tr.toastCannonBuilt(planet.name)
+        : type === 'MISSILE_FACTORY'
+        ? this.tr.toastMissileFactoryBuilt(planet.name)
+        : this.tr.toastMissileLauncherBuilt(planet.name)
     );
     return { ok: true };
   }
 
   public sellBuilding(
     planetId: string,
-    type: 'FACTORY' | 'HANGAR' | 'CANNON'
+    type: BuildingType
   ): { ok: boolean } {
     const planet = this.planets.find((p) => p.id === planetId);
     if (!planet || planet.ownerId !== 'PLAYER') return { ok: false };
@@ -815,7 +964,6 @@ export class SpaceWarSimulation {
       return { ok: true };
     } else if (type === 'HANGAR') {
       if (planet.hangars.length === 0) return { ok: false };
-      // Prefer selling the hangar with the fewest ships
       let idxToRemove = 0;
       for (let i = 1; i < planet.hangars.length; i++) {
         if (planet.hangars[i].ships.length < planet.hangars[idxToRemove].ships.length) {
@@ -823,7 +971,6 @@ export class SpaceWarSimulation {
         }
       }
       const [removed] = planet.hangars.splice(idxToRemove, 1);
-      // Relocate surviving ships to remaining hangars or orbit if room
       for (const s of removed.ships) {
         const destHangar = planet.hangars.find((h) => h.ships.length < h.capacity);
         if (destHangar) {
@@ -839,7 +986,7 @@ export class SpaceWarSimulation {
       audioFX.playSell();
       this.showToast(this.tr.toastHangarSold(planet.name, refund));
       return { ok: true };
-    } else {
+    } else if (type === 'CANNON') {
       if (planet.cannons.length === 0) return { ok: false };
       planet.cannons.pop();
       const refund = CANNON_COST / 2;
@@ -847,7 +994,60 @@ export class SpaceWarSimulation {
       audioFX.playSell();
       this.showToast(this.tr.toastCannonSold(planet.name, refund));
       return { ok: true };
+    } else if (type === 'MISSILE_FACTORY') {
+      if (planet.missileFactories.length === 0) return { ok: false };
+      planet.missileFactories.pop();
+      const refund = MISSILE_FACTORY_COST / 2;
+      this.addFactionCoins('PLAYER', refund);
+      this.recomputeBuildingPositions(planet);
+      audioFX.playSell();
+      this.showToast(this.tr.toastMissileFactorySold(planet.name, refund));
+      return { ok: true };
+    } else {
+      if (planet.missileLaunchers.length === 0) return { ok: false };
+      let idxToRemove = 0;
+      for (let i = 1; i < planet.missileLaunchers.length; i++) {
+        if (
+          this.getLauncherStorageUsed(planet.missileLaunchers[i]) <
+          this.getLauncherStorageUsed(planet.missileLaunchers[idxToRemove])
+        ) {
+          idxToRemove = i;
+        }
+      }
+      const [removed] = planet.missileLaunchers.splice(idxToRemove, 1);
+      // Relocate surviving missiles to remaining launchers if room
+      for (const m of removed.missiles) {
+        const size = MISSILE_SPECS[m].storage;
+        const dest = planet.missileLaunchers.find(
+          (ml) => this.getLauncherStorageUsed(ml) + size <= ml.capacity
+        );
+        if (dest) dest.missiles.push(m);
+      }
+      const refund = MISSILE_LAUNCHER_COST / 2;
+      this.addFactionCoins('PLAYER', refund);
+      this.recomputeBuildingPositions(planet);
+      audioFX.playSell();
+      this.showToast(this.tr.toastMissileLauncherSold(planet.name, refund));
+      return { ok: true };
     }
+  }
+
+  public launchAllMissilesOnPlanet(planetId: string): number {
+    const planet = this.planets.find((p) => p.id === planetId);
+    if (!planet) return 0;
+    let queued = 0;
+    for (const ml of planet.missileLaunchers) {
+      if (ml.onStrike || ml.missiles.length === 0) continue;
+      while (ml.missiles.length > 0) {
+        const m = ml.missiles.shift()!;
+        planet.missileLaunchQueue.push(m);
+        queued++;
+      }
+    }
+    if (queued > 0 && planet.ownerId === 'PLAYER') {
+      this.showToast(this.tr.toastMissilesLaunched(planet.name, queued));
+    }
+    return queued;
   }
 
   public buyPlanetShield(planetId: string): { ok: boolean } {
@@ -1147,10 +1347,13 @@ export class SpaceWarSimulation {
     this.updateEconomyAndStrikes(dt);
     this.updateFactories(dt);
     this.updateHangars(dt);
+    this.updateMissileFactories(dt);
+    this.updateMissileLaunchQueues(dt);
     this.updateDestroyerRegenAndProduction(dt);
     this.updateDeathStarSuperweapon(dt);
     this.updateShipsMovementAndCombat(dt);
     this.updatePlanetaryCannons(dt);
+    this.updateMissiles(dt);
     this.updateCometsAndAsteroidsCollisions(dt);
     this.updateAI(dt);
     this.updateVisualEffects(clampedDt);
@@ -1162,10 +1365,7 @@ export class SpaceWarSimulation {
       planet.populationGrowthTimer += dt;
       while (planet.populationGrowthTimer >= POPULATION_GROWTH_INTERVAL) {
         planet.populationGrowthTimer -= POPULATION_GROWTH_INTERVAL;
-        const activeFactories = planet.factories.filter((f) => !f.onStrike).length;
-        const activeHangars = planet.hangars.filter((h) => !h.onStrike).length;
-        const workingPeople =
-          activeFactories * FACTORY_WORKERS + activeHangars * HANGAR_WORKERS;
+        const workingPeople = this.getPlanetWorkersUsed(planet, true);
         const nonWorkingPeople = Math.max(0, planet.population - workingPeople);
         const growth = Math.round(nonWorkingPeople * POPULATION_GROWTH_RATE);
         if (growth > 0) {
@@ -1222,10 +1422,7 @@ export class SpaceWarSimulation {
   private updateEconomyAndStrikes(dt: number) {
     // 1. Per-planet income minus wages
     for (const planet of this.planets) {
-      const activeFactories = planet.factories.filter((f) => !f.onStrike).length;
-      const activeHangars = planet.hangars.filter((h) => !h.onStrike).length;
-      const activeWorkers =
-        activeFactories * FACTORY_WORKERS + activeHangars * HANGAR_WORKERS;
+      const activeWorkers = this.getPlanetWorkersUsed(planet, true);
       const nonWorkingPeople = Math.max(0, planet.population - activeWorkers);
 
       const income = nonWorkingPeople * IDLE_INCOME_PER_SEC * dt;
@@ -1245,10 +1442,14 @@ export class SpaceWarSimulation {
         for (const p of owned) {
           const hadActive =
             p.factories.some((f) => !f.onStrike) ||
-            p.hangars.some((h) => !h.onStrike);
+            p.hangars.some((h) => !h.onStrike) ||
+            p.missileFactories.some((mf) => !mf.onStrike) ||
+            p.missileLaunchers.some((ml) => !ml.onStrike);
           if (hadActive) {
             for (const f of p.factories) f.onStrike = true;
             for (const h of p.hangars) h.onStrike = true;
+            for (const mf of p.missileFactories) mf.onStrike = true;
+            for (const ml of p.missileLaunchers) ml.onStrike = true;
             p.strikeRecoveryTimer = 0;
             if (factionId === 'PLAYER') {
               this.showToast(this.tr.toastTreasuryEmptyStrike(p.name));
@@ -1260,8 +1461,15 @@ export class SpaceWarSimulation {
         for (const p of owned) {
           p.coins = share;
           const strikingHangars = p.hangars.filter((h) => h.onStrike);
+          const strikingLaunchers = p.missileLaunchers.filter((ml) => ml.onStrike);
           const strikingFactories = p.factories.filter((f) => f.onStrike);
-          if (strikingHangars.length > 0 || strikingFactories.length > 0) {
+          const strikingMF = p.missileFactories.filter((mf) => mf.onStrike);
+          if (
+            strikingHangars.length > 0 ||
+            strikingLaunchers.length > 0 ||
+            strikingFactories.length > 0 ||
+            strikingMF.length > 0
+          ) {
             p.strikeRecoveryTimer += dt;
             if (
               total >= STRIKE_RESUME_BUFFER &&
@@ -1270,8 +1478,12 @@ export class SpaceWarSimulation {
               p.strikeRecoveryTimer = 0;
               if (strikingHangars.length > 0) {
                 strikingHangars[0].onStrike = false;
+              } else if (strikingLaunchers.length > 0) {
+                strikingLaunchers[0].onStrike = false;
               } else if (strikingFactories.length > 0) {
                 strikingFactories[0].onStrike = false;
+              } else if (strikingMF.length > 0) {
+                strikingMF[0].onStrike = false;
               }
             }
           }
@@ -2101,7 +2313,8 @@ export class SpaceWarSimulation {
       }
     }
 
-    // 2. Weapon Firing
+    // 2. Weapon Firing (ships can also shoot down enemy missiles in range!)
+    const deadMissileIds = new Set<string>();
     for (const attacker of this.spaceShips) {
       if (deadIds.has(attacker.id) || attacker.attackCooldown > 0) continue;
       const range = this.getShipRange(attacker);
@@ -2126,6 +2339,58 @@ export class SpaceWarSimulation {
           bestDist = d;
           bestTarget = candidate;
         }
+      }
+
+      // Check enemy missiles in range (prioritize urgent MH/MN or closer missiles)
+      let bestMissile: ActiveMissile | null = null;
+      let bestMissileScore = Infinity;
+      for (const m of this.activeMissiles) {
+        if (m.ownerId === attacker.ownerId || deadMissileIds.has(m.id)) {
+          continue;
+        }
+        const d = Math.hypot(m.x - attacker.x, m.y - attacker.y);
+        if (d <= range) {
+          const priorityOffset =
+            m.type === 'MH' ? -80 : m.type === 'MN' ? -55 : m.type === 'SM' ? -25 : 0;
+          const score = d + priorityOffset;
+          if (score < bestMissileScore) {
+            bestMissileScore = score;
+            bestMissile = m;
+          }
+        }
+      }
+
+      // Engage high-threat nuclear/hydrogen missile in range first, else nearest target
+      const prioritizeMissile =
+        bestMissile &&
+        (!bestTarget ||
+          bestMissile.type === 'MH' ||
+          bestMissile.type === 'MN' ||
+          Math.hypot(bestMissile.x - attacker.x, bestMissile.y - attacker.y) <
+            bestDist);
+
+      if (prioritizeMissile && bestMissile) {
+        attacker.attackCooldown = attacker.isDestroyer
+          ? DESTROYER_FIRE_COOLDOWN
+          : STANDARD_FIRE_COOLDOWN;
+        bestMissile.hp -= attacker.attack;
+        bestMissile.hitFlash = 0.14;
+        this.lasers.push({
+          x1: attacker.x,
+          y1: attacker.y,
+          x2: bestMissile.x,
+          y2: bestMissile.y,
+          color: FACTIONS[attacker.ownerId].colorHex,
+          ttl: 0.1,
+          maxTtl: 0.1,
+          width: attacker.isDestroyer ? 2.2 : 1.3,
+        });
+        audioFX.playLaser(attacker.isDestroyer);
+        if (bestMissile.hp <= 0) {
+          deadMissileIds.add(bestMissile.id);
+          this.handleMissileDestroyedInSpace(bestMissile, deadIds);
+        }
+        continue;
       }
 
       if (!bestTarget) continue;
@@ -2235,6 +2500,12 @@ export class SpaceWarSimulation {
       }
     }
 
+    if (deadMissileIds.size > 0) {
+      this.activeMissiles = this.activeMissiles.filter(
+        (m) => !deadMissileIds.has(m.id)
+      );
+    }
+
     if (deadIds.size > 0) {
       this.spaceShips = this.spaceShips.filter((s) => !deadIds.has(s.id));
     }
@@ -2290,6 +2561,55 @@ export class SpaceWarSimulation {
         if (cannon.cooldown > 0) continue;
 
         const maxRange = planet.radius + CANNON_RANGE;
+
+        // Check incoming enemy missiles first (point-defense against MH/MN/SM/MA/MB!)
+        let bestMissile: ActiveMissile | null = null;
+        let bestMissileScore = Infinity;
+        for (const m of this.activeMissiles) {
+          if (m.ownerId === planet.ownerId || m.hp <= 0) continue;
+          const d = Math.hypot(m.x - planet.x, m.y - planet.y);
+          if (d <= maxRange) {
+            const bonus =
+              m.type === 'MH' ? -220 : m.type === 'MN' ? -150 : m.type === 'SM' ? -50 : 0;
+            const score = d + bonus;
+            if (score < bestMissileScore) {
+              bestMissileScore = score;
+              bestMissile = m;
+            }
+          }
+        }
+
+        if (bestMissile && (bestMissile.type === 'MH' || bestMissile.type === 'MN')) {
+          cannon.cooldown = CANNON_FIRE_COOLDOWN;
+          bestMissile.hp -= CANNON_ATTACK;
+          bestMissile.hitFlash = 0.14;
+          planet.underAttackTimer = 3.0;
+          const fireAngle = Math.atan2(
+            bestMissile.y - planet.y,
+            bestMissile.x - planet.x
+          );
+          const fx = planet.x + Math.cos(fireAngle) * planet.radius;
+          const fy = planet.y + Math.sin(fireAngle) * planet.radius;
+          this.lasers.push({
+            x1: fx,
+            y1: fy,
+            x2: bestMissile.x,
+            y2: bestMissile.y,
+            color: FACTIONS[planet.ownerId].colorHex,
+            ttl: 0.12,
+            maxTtl: 0.12,
+            width: 2.0,
+          });
+          audioFX.playLaser(false);
+          if (bestMissile.hp <= 0) {
+            this.handleMissileDestroyedInSpace(bestMissile, deadIds);
+            this.activeMissiles = this.activeMissiles.filter(
+              (m) => m.id !== bestMissile!.id
+            );
+          }
+          continue;
+        }
+
         let bestTarget: Ship | null = null;
         let bestDist = maxRange;
         for (const candidate of this.spaceShips) {
@@ -2310,6 +2630,37 @@ export class SpaceWarSimulation {
             bestDist = d;
             bestTarget = candidate;
           }
+        }
+
+        if (!bestTarget && bestMissile) {
+          cannon.cooldown = CANNON_FIRE_COOLDOWN;
+          bestMissile.hp -= CANNON_ATTACK;
+          bestMissile.hitFlash = 0.14;
+          planet.underAttackTimer = 3.0;
+          const fireAngle = Math.atan2(
+            bestMissile.y - planet.y,
+            bestMissile.x - planet.x
+          );
+          const fx = planet.x + Math.cos(fireAngle) * planet.radius;
+          const fy = planet.y + Math.sin(fireAngle) * planet.radius;
+          this.lasers.push({
+            x1: fx,
+            y1: fy,
+            x2: bestMissile.x,
+            y2: bestMissile.y,
+            color: FACTIONS[planet.ownerId].colorHex,
+            ttl: 0.12,
+            maxTtl: 0.12,
+            width: 2.0,
+          });
+          audioFX.playLaser(false);
+          if (bestMissile.hp <= 0) {
+            this.handleMissileDestroyedInSpace(bestMissile, deadIds);
+            this.activeMissiles = this.activeMissiles.filter(
+              (m) => m.id !== bestMissile!.id
+            );
+          }
+          continue;
         }
 
         if (!bestTarget) continue;
@@ -2397,6 +2748,773 @@ export class SpaceWarSimulation {
 
     if (deadIds.size > 0) {
       this.spaceShips = this.spaceShips.filter((s) => !deadIds.has(s.id));
+    }
+  }
+
+  // ==================== MISSILES SYSTEM ====================
+
+  private updateMissileFactories(dt: number) {
+    for (const planet of this.planets) {
+      for (const mf of planet.missileFactories) {
+        if (mf.onStrike) continue;
+        mf.cycleTimer += dt;
+        if (mf.cycleTimer < MISSILE_FACTORY_CYCLE_DURATION) continue;
+        mf.cycleTimer -= MISSILE_FACTORY_CYCLE_DURATION;
+
+        if (mf.storedCount === 0) {
+          mf.storedCount = 1;
+          mf.tier = 0; // MB
+        } else if (mf.storedCount < MISSILE_FACTORY_MAX_BATCH) {
+          // 50% send MB batch to launcher, 50% double (max 8)
+          if (Math.random() < 0.5) {
+            const type = MISSILE_TYPES_BY_TIER[mf.tier];
+            for (let i = 0; i < mf.storedCount; i++) {
+              this.storeMissileOrLaunch(planet, type);
+            }
+            mf.storedCount = 0;
+            mf.tier = 0;
+          } else {
+            mf.storedCount = Math.min(
+              MISSILE_FACTORY_MAX_BATCH,
+              mf.storedCount * 2
+            );
+          }
+        } else {
+          // At 8 missiles: Step 1..4 50% send / 50% upgrade; Step 5 (MH) 100% send
+          if (mf.tier >= 4) {
+            for (let i = 0; i < mf.storedCount; i++) {
+              this.storeMissileOrLaunch(planet, 'MH');
+            }
+            mf.storedCount = 0;
+            mf.tier = 0;
+          } else if (Math.random() < 0.5) {
+            const type = MISSILE_TYPES_BY_TIER[mf.tier];
+            for (let i = 0; i < mf.storedCount; i++) {
+              this.storeMissileOrLaunch(planet, type);
+            }
+            mf.storedCount = 0;
+            mf.tier = 0;
+          } else {
+            mf.tier = (mf.tier + 1) as MissileTier;
+          }
+        }
+      }
+    }
+  }
+
+  private storeMissileOrLaunch(planet: Planet, type: MissileType) {
+    const size = MISSILE_SPECS[type].storage;
+    const launcher = planet.missileLaunchers.find(
+      (ml) => !ml.onStrike && this.getLauncherStorageUsed(ml) + size <= ml.capacity
+    );
+    if (launcher) {
+      launcher.missiles.push(type);
+      return;
+    }
+    // Overflow: immediately launch at a valid enemy target
+    this.spawnLaunchedMissile(planet, type);
+  }
+
+  private updateMissileLaunchQueues(dt: number) {
+    for (const planet of this.planets) {
+      if (planet.missileLaunchQueue.length === 0) {
+        planet.missileLaunchTimer = 0;
+        continue;
+      }
+      planet.missileLaunchTimer -= dt;
+      while (
+        planet.missileLaunchTimer <= 0 &&
+        planet.missileLaunchQueue.length > 0
+      ) {
+        const nextType = planet.missileLaunchQueue.shift()!;
+        this.spawnLaunchedMissile(planet, nextType);
+        planet.missileLaunchTimer += MISSILE_LAUNCH_INTERVAL;
+      }
+    }
+  }
+
+  private spawnLaunchedMissile(
+    planet: Planet,
+    type: MissileType,
+    overridePos?: { x: number; y: number; angle: number }
+  ) {
+    const spec = MISSILE_SPECS[type];
+    const startX =
+      overridePos?.x ??
+      planet.x + (Math.random() - 0.5) * planet.radius * 0.6;
+    const startY =
+      overridePos?.y ??
+      planet.y + (Math.random() - 0.5) * planet.radius * 0.6;
+
+    const tgt = this.pickMissileTarget(
+      planet.ownerId,
+      type,
+      startX,
+      startY,
+      planet.id
+    );
+    const angle =
+      overridePos?.angle ??
+      (tgt.tx !== null && tgt.ty !== null
+        ? Math.atan2(tgt.ty - startY, tgt.tx - startX)
+        : Math.random() * Math.PI * 2);
+
+    this.activeMissiles.push({
+      id: uid('msl'),
+      type,
+      ownerId: planet.ownerId,
+      originPlanetId: planet.id,
+      x: startX,
+      y: startY,
+      angle,
+      speed: spec.speed,
+      attack: spec.attack,
+      hp: spec.maxHp,
+      maxHp: spec.maxHp,
+      targetShipId: tgt.shipId,
+      targetMissileId: tgt.missileId,
+      targetPlanetId: tgt.planetId,
+      hitFlash: 0,
+      smState: type === 'SM' ? 'OUTBOUND' : undefined,
+      smPayload: type === 'SM' ? SM_PAYLOAD_MB : 0,
+      smReleaseTimer: 0,
+      age: 0,
+    });
+    audioFX.playMissileLaunch();
+  }
+
+  private pickMissileTarget(
+    ownerId: FactionId,
+    type: MissileType,
+    x: number,
+    y: number,
+    _originPlanetId: string | null
+  ): {
+    shipId: string | null;
+    missileId: string | null;
+    planetId: string | null;
+    tx: number | null;
+    ty: number | null;
+  } {
+    const none: {
+      shipId: string | null;
+      missileId: string | null;
+      planetId: string | null;
+      tx: number | null;
+      ty: number | null;
+    } = {
+      shipId: null,
+      missileId: null,
+      planetId: null,
+      tx: null,
+      ty: null,
+    };
+
+    if (type === 'MH') {
+      // Buildings ONLY: nearest enemy planet with buildings (fallback: nearest enemy planet)
+      let bestP: Planet | null = null;
+      let bestScore = Infinity;
+      for (const p of this.planets) {
+        if (p.ownerId === ownerId) continue;
+        const bCount = this.getPlanetBuildingCount(p);
+        const d = Math.hypot(p.x - x, p.y - y);
+        const score = bCount > 0 ? d : d + 50000;
+        if (score < bestScore) {
+          bestScore = score;
+          bestP = p;
+        }
+      }
+      return bestP
+        ? { shipId: null, missileId: null, planetId: bestP.id, tx: bestP.x, ty: bestP.y }
+        : none;
+    }
+
+    if (type === 'MN') {
+      // Priority: enemy planet with buildings; else any enemy destroyer
+      let bestP: Planet | null = null;
+      let bestPDist = Infinity;
+      for (const p of this.planets) {
+        if (p.ownerId === ownerId) continue;
+        if (this.getPlanetBuildingCount(p) === 0) continue;
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < bestPDist) {
+          bestPDist = d;
+          bestP = p;
+        }
+      }
+      if (bestP) {
+        return {
+          shipId: null,
+          missileId: null,
+          planetId: bestP.id,
+          tx: bestP.x,
+          ty: bestP.y,
+        };
+      }
+      let bestD: Ship | null = null;
+      let bestDDist = Infinity;
+      for (const s of this.spaceShips) {
+        if (s.ownerId === ownerId || !s.isDestroyer) continue;
+        if (!this.isShipVisibleToFaction(s, ownerId)) continue;
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d < bestDDist) {
+          bestDDist = d;
+          bestD = s;
+        }
+      }
+      return bestD
+        ? { shipId: bestD.id, missileId: null, planetId: null, tx: bestD.x, ty: bestD.y }
+        : none;
+    }
+
+    if (type === 'SM') {
+      // Nearest enemy fleet (ship), fallback nearest enemy planet
+      let bestS: Ship | null = null;
+      let bestDist = Infinity;
+      for (const s of this.spaceShips) {
+        if (s.ownerId === ownerId) continue;
+        if (!this.isShipVisibleToFaction(s, ownerId)) continue;
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestS = s;
+        }
+      }
+      if (bestS) {
+        return { shipId: bestS.id, missileId: null, planetId: null, tx: bestS.x, ty: bestS.y };
+      }
+      let bestP: Planet | null = null;
+      bestDist = Infinity;
+      for (const p of this.planets) {
+        if (p.ownerId === ownerId) continue;
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestP = p;
+        }
+      }
+      return bestP
+        ? { shipId: null, missileId: null, planetId: bestP.id, tx: bestP.x, ty: bestP.y }
+        : none;
+    }
+
+    if (type === 'MA') {
+      // Prioritize advanced enemy missiles & destroyers/Death Stars over basic units
+      let bestScore = Infinity;
+      let result = none;
+      for (const m of this.activeMissiles) {
+        if (m.ownerId === ownerId || m.hp <= 0) continue;
+        const d = Math.hypot(m.x - x, m.y - y);
+        const tierBonus = MISSILE_SPECS[m.type].tier * 180;
+        const score = d - tierBonus;
+        if (score < bestScore) {
+          bestScore = score;
+          result = { shipId: null, missileId: m.id, planetId: null, tx: m.x, ty: m.y };
+        }
+      }
+      for (const s of this.spaceShips) {
+        if (s.ownerId === ownerId) continue;
+        if (!this.isShipVisibleToFaction(s, ownerId)) continue;
+        const d = Math.hypot(s.x - x, s.y - y);
+        const advBonus = s.isDeathStar
+          ? 700
+          : s.isDestroyerFactory
+          ? 520
+          : s.isDestroyer
+          ? 240 + s.destroyerLevel * 45
+          : 0;
+        const score = d - advBonus;
+        if (score < bestScore) {
+          bestScore = score;
+          result = { shipId: s.id, missileId: null, planetId: null, tx: s.x, ty: s.y };
+        }
+      }
+      return result;
+    }
+
+    // MB: nearest enemy ship or enemy missile
+    let bestDist = Infinity;
+    let result = none;
+    for (const s of this.spaceShips) {
+      if (s.ownerId === ownerId) continue;
+      if (!this.isShipVisibleToFaction(s, ownerId)) continue;
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        result = { shipId: s.id, missileId: null, planetId: null, tx: s.x, ty: s.y };
+      }
+    }
+    for (const m of this.activeMissiles) {
+      if (m.ownerId === ownerId || m.hp <= 0) continue;
+      const d = Math.hypot(m.x - x, m.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        result = { shipId: null, missileId: m.id, planetId: null, tx: m.x, ty: m.y };
+      }
+    }
+    return result;
+  }
+
+  private destroyRandomPlanetBuilding(planet: Planet): boolean {
+    const pools: {
+      kind: 'F' | 'H' | 'C' | 'MF' | 'ML';
+      index: number;
+    }[] = [];
+    planet.factories.forEach((_, idx) => pools.push({ kind: 'F', index: idx }));
+    planet.hangars.forEach((_, idx) => pools.push({ kind: 'H', index: idx }));
+    planet.cannons.forEach((_, idx) => pools.push({ kind: 'C', index: idx }));
+    planet.missileFactories.forEach((_, idx) =>
+      pools.push({ kind: 'MF', index: idx })
+    );
+    planet.missileLaunchers.forEach((_, idx) =>
+      pools.push({ kind: 'ML', index: idx })
+    );
+    if (pools.length === 0) return false;
+    const pick = pools[Math.floor(Math.random() * pools.length)];
+    if (pick.kind === 'F') {
+      planet.factories.splice(pick.index, 1);
+      planet.population = Math.max(0, planet.population - FACTORY_WORKERS);
+    } else if (pick.kind === 'H') {
+      planet.hangars.splice(pick.index, 1);
+      planet.population = Math.max(0, planet.population - HANGAR_WORKERS);
+    } else if (pick.kind === 'C') {
+      planet.cannons.splice(pick.index, 1);
+    } else if (pick.kind === 'MF') {
+      planet.missileFactories.splice(pick.index, 1);
+      planet.population = Math.max(
+        0,
+        planet.population - MISSILE_FACTORY_WORKERS
+      );
+    } else {
+      planet.missileLaunchers.splice(pick.index, 1);
+      planet.population = Math.max(
+        0,
+        planet.population - MISSILE_LAUNCHER_WORKERS
+      );
+    }
+    this.recomputeBuildingPositions(planet);
+    return true;
+  }
+
+  private triggerNuclearSpaceBlast(
+    x: number,
+    y: number,
+    isHydrogen: boolean,
+    deadShipIds: Set<string>
+  ) {
+    const radius = isHydrogen ? MH_SPACE_BLAST_RADIUS : MN_SPACE_BLAST_RADIUS;
+    const dmg = isHydrogen ? MH_SPACE_BLAST_DAMAGE : MN_SPACE_BLAST_DAMAGE;
+    this.nuclearEffects.push({
+      x,
+      y,
+      kind: isHydrogen ? 'MH_SPACE' : 'MN_SPACE',
+      maxRadius: radius,
+      ttl: isHydrogen ? 1.6 : 1.0,
+      maxTtl: isHydrogen ? 1.6 : 1.0,
+    });
+    audioFX.playNuclearExplosion(isHydrogen);
+    this.onCameraShake?.(isHydrogen ? 0.02 : 0.012);
+
+    // Damages ALL friendly AND enemy ships inside the circular blast radius
+    for (const ship of this.spaceShips) {
+      if (deadShipIds.has(ship.id)) continue;
+      if (Math.hypot(ship.x - x, ship.y - y) <= radius) {
+        let rem = dmg;
+        if (ship.shield > 0) {
+          const absorbed = Math.min(ship.shield, rem);
+          ship.shield -= absorbed;
+          rem -= absorbed;
+        }
+        ship.hp -= rem;
+        ship.hitFlash = 0.25;
+        if (ship.hp <= 0) {
+          deadShipIds.add(ship.id);
+          this.selectedShipIds.delete(ship.id);
+          this.spawnParticles(
+            ship.x,
+            ship.y,
+            FACTIONS[ship.ownerId].colorHex,
+            ship.isDestroyer ? 14 : 6
+          );
+        }
+      }
+    }
+  }
+
+  private handleMissileDestroyedInSpace(
+    m: ActiveMissile,
+    deadShipIds: Set<string>
+  ) {
+    if (m.type === 'MN') {
+      this.triggerNuclearSpaceBlast(m.x, m.y, false, deadShipIds);
+    } else if (m.type === 'MH') {
+      this.triggerNuclearSpaceBlast(m.x, m.y, true, deadShipIds);
+    } else {
+      this.spawnParticles(m.x, m.y, FACTIONS[m.ownerId].colorHex, 5);
+      audioFX.playExplosion(false);
+    }
+  }
+
+  private consumePlanetMBs(planet: Planet, count: number): boolean {
+    let available = 0;
+    for (const ml of planet.missileLaunchers) {
+      for (const m of ml.missiles) {
+        if (m === 'MB') available++;
+      }
+    }
+    if (available < count) return false;
+    let remaining = count;
+    for (const ml of planet.missileLaunchers) {
+      for (let i = ml.missiles.length - 1; i >= 0 && remaining > 0; i--) {
+        if (ml.missiles[i] === 'MB') {
+          ml.missiles.splice(i, 1);
+          remaining--;
+        }
+      }
+    }
+    return true;
+  }
+
+  private updateMissiles(dt: number) {
+    if (this.activeMissiles.length === 0) return;
+
+    const planetMap = new Map(this.planets.map((p) => [p.id, p]));
+    const shipMap = new Map(this.spaceShips.map((s) => [s.id, s]));
+    const missileMap = new Map(this.activeMissiles.map((m) => [m.id, m]));
+    const deadMissileIds = new Set<string>();
+    const deadShipIds = new Set<string>();
+    const newlySpawnedMBs: ActiveMissile[] = [];
+
+    for (const m of this.activeMissiles) {
+      if (deadMissileIds.has(m.id)) continue;
+      m.age += dt;
+      if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+
+      // Clean expiration only for basic stray missiles after 45s
+      if ((m.type === 'MB' || m.type === 'MA') && m.age > 45) {
+        deadMissileIds.add(m.id);
+        continue;
+      }
+
+      // 1. Split-Missile (SM) bus lifecycle
+      if (m.type === 'SM') {
+        const origin =
+          (m.originPlanetId ? planetMap.get(m.originPlanetId) : null) ??
+          this.planets.find((p) => p.ownerId === m.ownerId) ??
+          null;
+        if (origin && origin.ownerId !== m.ownerId) {
+          const fallback = this.planets.find((p) => p.ownerId === m.ownerId);
+          if (fallback) m.originPlanetId = fallback.id;
+        }
+
+        if (m.smState === 'OUTBOUND') {
+          // Check if within 200 px of any enemy ship or enemy missile
+          let enemyNear = false;
+          for (const s of this.spaceShips) {
+            if (s.ownerId === m.ownerId || deadShipIds.has(s.id)) continue;
+            if (!this.isShipVisibleToFaction(s, m.ownerId)) continue;
+            if (Math.hypot(s.x - m.x, s.y - m.y) <= SM_RELEASE_RANGE) {
+              enemyNear = true;
+              break;
+            }
+          }
+          if (!enemyNear) {
+            for (const other of this.activeMissiles) {
+              if (other.ownerId === m.ownerId || deadMissileIds.has(other.id))
+                continue;
+              if (Math.hypot(other.x - m.x, other.y - m.y) <= SM_RELEASE_RANGE) {
+                enemyNear = true;
+                break;
+              }
+            }
+          }
+
+          if (enemyNear && m.smPayload > 0) {
+            m.smState = 'RELEASING';
+            m.smReleaseTimer = 0;
+          } else {
+            const targetShip = m.targetShipId ? shipMap.get(m.targetShipId) : null;
+            const targetPlanet = m.targetPlanetId
+              ? planetMap.get(m.targetPlanetId)
+              : null;
+            let tx: number | null = null;
+            let ty: number | null = null;
+            if (targetShip && targetShip.ownerId !== m.ownerId && !deadShipIds.has(targetShip.id)) {
+              tx = targetShip.x;
+              ty = targetShip.y;
+            } else if (targetPlanet && targetPlanet.ownerId !== m.ownerId) {
+              tx = targetPlanet.x;
+              ty = targetPlanet.y;
+            } else {
+              const tgt = this.pickMissileTarget(m.ownerId, 'SM', m.x, m.y, m.originPlanetId);
+              m.targetShipId = tgt.shipId;
+              m.targetPlanetId = tgt.planetId;
+              tx = tgt.tx;
+              ty = tgt.ty;
+            }
+            if (tx !== null && ty !== null) {
+              const dx = tx - m.x;
+              const dy = ty - m.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 1) {
+                m.angle = Math.atan2(dy, dx);
+                const step = Math.min(dist, m.speed * dt);
+                m.x += (dx / dist) * step;
+                m.y += (dy / dist) * step;
+              }
+            }
+          }
+        } else if (m.smState === 'RELEASING') {
+          m.smReleaseTimer -= dt;
+          while (m.smReleaseTimer <= 0 && m.smPayload > 0) {
+            m.smPayload--;
+            const tgt = this.pickMissileTarget(m.ownerId, 'MB', m.x, m.y, m.originPlanetId);
+            const mbAngle =
+              tgt.tx !== null && tgt.ty !== null
+                ? Math.atan2(tgt.ty - m.y, tgt.tx - m.x)
+                : m.angle + (Math.random() - 0.5) * 0.6;
+            const spec = MISSILE_SPECS.MB;
+            newlySpawnedMBs.push({
+              id: uid('msl'),
+              type: 'MB',
+              ownerId: m.ownerId,
+              originPlanetId: m.originPlanetId,
+              x: m.x,
+              y: m.y,
+              angle: mbAngle,
+              speed: spec.speed,
+              attack: spec.attack,
+              hp: spec.maxHp,
+              maxHp: spec.maxHp,
+              targetShipId: tgt.shipId,
+              targetMissileId: tgt.missileId,
+              targetPlanetId: tgt.planetId,
+              hitFlash: 0,
+              smPayload: 0,
+              smReleaseTimer: 0,
+              age: 0,
+            });
+            audioFX.playMissileLaunch();
+            m.smReleaseTimer += SM_RELEASE_INTERVAL;
+          }
+          if (m.smPayload <= 0) {
+            m.smState = 'RETURNING';
+          }
+        } else if (m.smState === 'RETURNING') {
+          const home =
+            (m.originPlanetId ? planetMap.get(m.originPlanetId) : null) ??
+            this.planets.find((p) => p.ownerId === m.ownerId) ??
+            null;
+          if (home) {
+            m.originPlanetId = home.id;
+            const dx = home.x - m.x;
+            const dy = home.y - m.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist <= home.radius + 14) {
+              // Healed 100% on arrival, attempt full 5 MB reload
+              m.hp = m.maxHp;
+              if (this.consumePlanetMBs(home, SM_PAYLOAD_MB)) {
+                m.smPayload = SM_PAYLOAD_MB;
+                m.smState = 'OUTBOUND';
+              } else {
+                m.smState = 'RELOADING';
+              }
+            } else {
+              m.angle = Math.atan2(dy, dx);
+              const step = Math.min(dist, m.speed * dt);
+              m.x += (dx / dist) * step;
+              m.y += (dy / dist) * step;
+            }
+          }
+        } else if (m.smState === 'RELOADING') {
+          const home =
+            (m.originPlanetId ? planetMap.get(m.originPlanetId) : null) ??
+            null;
+          if (home && home.ownerId === m.ownerId) {
+            // Keep parked neatly at origin planet rim
+            m.hp = m.maxHp;
+            const parkAngle = m.age * 0.8;
+            m.x = home.x + Math.cos(parkAngle) * (home.radius + 10);
+            m.y = home.y + Math.sin(parkAngle) * (home.radius + 10);
+            m.angle = parkAngle + Math.PI / 2;
+            if (this.consumePlanetMBs(home, SM_PAYLOAD_MB)) {
+              m.smPayload = SM_PAYLOAD_MB;
+              m.smState = 'OUTBOUND';
+            }
+          } else {
+            // Origin lost — seek nearest allied planet
+            const fallback = this.planets.find((p) => p.ownerId === m.ownerId);
+            if (fallback) {
+              m.originPlanetId = fallback.id;
+              m.smState = 'RETURNING';
+            }
+          }
+        }
+        continue;
+      }
+
+      // 2. Standard homing missiles: MB, MA, MN, MH
+      let tx: number | null = null;
+      let ty: number | null = null;
+      let targetShip: Ship | null = m.targetShipId ? shipMap.get(m.targetShipId) ?? null : null;
+      let targetMissile: ActiveMissile | null = m.targetMissileId
+        ? missileMap.get(m.targetMissileId) ?? null
+        : null;
+      let targetPlanet: Planet | null = m.targetPlanetId
+        ? planetMap.get(m.targetPlanetId) ?? null
+        : null;
+
+      if (targetShip && (targetShip.ownerId === m.ownerId || deadShipIds.has(targetShip.id))) {
+        targetShip = null;
+        m.targetShipId = null;
+      }
+      if (targetMissile && (targetMissile.ownerId === m.ownerId || deadMissileIds.has(targetMissile.id) || targetMissile.hp <= 0)) {
+        targetMissile = null;
+        m.targetMissileId = null;
+      }
+      if (targetPlanet && targetPlanet.ownerId === m.ownerId) {
+        targetPlanet = null;
+        m.targetPlanetId = null;
+      }
+
+      if (targetPlanet) {
+        tx = targetPlanet.x;
+        ty = targetPlanet.y;
+      } else if (targetMissile) {
+        tx = targetMissile.x;
+        ty = targetMissile.y;
+      } else if (targetShip) {
+        tx = targetShip.x;
+        ty = targetShip.y;
+      } else {
+        const tgt = this.pickMissileTarget(
+          m.ownerId,
+          m.type,
+          m.x,
+          m.y,
+          m.originPlanetId
+        );
+        m.targetShipId = tgt.shipId;
+        m.targetMissileId = tgt.missileId;
+        m.targetPlanetId = tgt.planetId;
+        targetShip = tgt.shipId ? shipMap.get(tgt.shipId) ?? null : null;
+        targetMissile = tgt.missileId ? missileMap.get(tgt.missileId) ?? null : null;
+        targetPlanet = tgt.planetId ? planetMap.get(tgt.planetId) ?? null : null;
+        tx = tgt.tx;
+        ty = tgt.ty;
+      }
+
+      if (tx !== null && ty !== null) {
+        const dx = tx - m.x;
+        const dy = ty - m.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.5) {
+          m.angle = Math.atan2(dy, dx);
+          const step = Math.min(dist, m.speed * dt);
+          m.x += (dx / dist) * step;
+          m.y += (dy / dist) * step;
+        }
+        const remaining = Math.hypot(tx - m.x, ty - m.y);
+
+        // Impact on Enemy Planet (MN / MH)
+        if (targetPlanet && remaining <= targetPlanet.radius + 6) {
+          deadMissileIds.add(m.id);
+          const isH = m.type === 'MH';
+          const ix = m.x;
+          const iy = m.y;
+          targetPlanet.underAttackTimer = 4.0;
+          this.nuclearEffects.push({
+            x: ix,
+            y: iy,
+            kind: isH ? 'MH_PLANET' : 'MN_PLANET',
+            maxRadius: isH ? 92 : 62,
+            ttl: isH ? 2.6 : 1.8,
+            maxTtl: isH ? 2.6 : 1.8,
+          });
+          audioFX.playNuclearExplosion(isH);
+          this.onCameraShake?.(isH ? 0.024 : 0.015);
+          const destroyCount = isH ? 2 : 1;
+          let destroyed = 0;
+          for (let d = 0; d < destroyCount; d++) {
+            if (this.destroyRandomPlanetBuilding(targetPlanet)) destroyed++;
+          }
+          if (destroyed > 0 && targetPlanet.ownerId === 'PLAYER') {
+            this.showToast(
+              isH
+                ? this.tr.toastHydrogenHitPlanet(targetPlanet.name, destroyed)
+                : this.tr.toastNuclearHitPlanet(targetPlanet.name)
+            );
+          }
+          continue;
+        }
+
+        // Impact on Enemy Missile (MB / MA)
+        if (targetMissile && remaining <= 10) {
+          deadMissileIds.add(m.id);
+          targetMissile.hp -= m.attack;
+          if (targetMissile.hp <= 0) {
+            deadMissileIds.add(targetMissile.id);
+            this.handleMissileDestroyedInSpace(targetMissile, deadShipIds);
+          } else {
+            this.spawnParticles(targetMissile.x, targetMissile.y, 0xfbbf24, 5);
+          }
+          continue;
+        }
+
+        // Impact on Enemy Ship (MB / MA / MN)
+        const hitRad = targetShip?.isDeathStar
+          ? 22
+          : targetShip?.isDestroyer
+          ? 15
+          : 10;
+        if (targetShip && remaining <= hitRad) {
+          deadMissileIds.add(m.id);
+          if (m.type === 'MN') {
+            this.triggerNuclearSpaceBlast(m.x, m.y, false, deadShipIds);
+          } else {
+            let dmg = m.attack;
+            if (targetShip.shield > 0) {
+              const absorbed = Math.min(targetShip.shield, dmg);
+              targetShip.shield -= absorbed;
+              dmg -= absorbed;
+            }
+            targetShip.hp -= dmg;
+            targetShip.hitFlash = 0.2;
+            this.spawnParticles(targetShip.x, targetShip.y, 0xf97316, 8);
+            audioFX.playExplosion(targetShip.isDestroyer);
+            if (targetShip.hp <= 0) {
+              deadShipIds.add(targetShip.id);
+              this.selectedShipIds.delete(targetShip.id);
+              this.spawnParticles(
+                targetShip.x,
+                targetShip.y,
+                FACTIONS[targetShip.ownerId].colorHex,
+                targetShip.isDestroyer ? 16 : 6
+              );
+              if (m.ownerId === 'PLAYER') {
+                this.stats.shipsDestroyed++;
+              }
+            }
+          }
+          continue;
+        }
+      } else {
+        // Drift slowly along current heading if no valid target right now
+        m.x += Math.cos(m.angle) * (m.speed * 0.25) * dt;
+        m.y += Math.sin(m.angle) * (m.speed * 0.25) * dt;
+      }
+    }
+
+    if (newlySpawnedMBs.length > 0) {
+      this.activeMissiles.push(...newlySpawnedMBs);
+    }
+    if (deadMissileIds.size > 0) {
+      this.activeMissiles = this.activeMissiles.filter(
+        (m) => !deadMissileIds.has(m.id)
+      );
+    }
+    if (deadShipIds.size > 0) {
+      this.spaceShips = this.spaceShips.filter((s) => !deadShipIds.has(s.id));
     }
   }
 
@@ -2692,10 +3810,14 @@ export class SpaceWarSimulation {
     this.spawnParticles(ix, iy, 0xf97316, 22);
     this.spawnParticles(ix, iy, 0xfacc15, 12);
 
-    const totalBuildings = planet.factories.length + planet.hangars.length;
+    const totalBuildings =
+      planet.factories.length +
+      planet.hangars.length +
+      planet.missileFactories.length +
+      planet.missileLaunchers.length;
     if (totalBuildings === 0) return;
 
-    const pick = Math.floor(Math.random() * totalBuildings);
+    let pick = Math.floor(Math.random() * totalBuildings);
     if (pick < planet.factories.length) {
       planet.factories.splice(pick, 1);
       planet.population = Math.max(0, planet.population - FACTORY_WORKERS);
@@ -2703,13 +3825,41 @@ export class SpaceWarSimulation {
       if (planet.ownerId === 'PLAYER') {
         this.showToast(this.tr.toastCometDestroyedBuilding(planet.name, true));
       }
-    } else {
-      const hIdx = pick - planet.factories.length;
-      planet.hangars.splice(hIdx, 1);
+      return;
+    }
+    pick -= planet.factories.length;
+    if (pick < planet.hangars.length) {
+      planet.hangars.splice(pick, 1);
       planet.population = Math.max(0, planet.population - HANGAR_WORKERS);
       this.recomputeBuildingPositions(planet);
       if (planet.ownerId === 'PLAYER') {
         this.showToast(this.tr.toastCometDestroyedBuilding(planet.name, false));
+      }
+      return;
+    }
+    pick -= planet.hangars.length;
+    if (pick < planet.missileFactories.length) {
+      planet.missileFactories.splice(pick, 1);
+      planet.population = Math.max(
+        0,
+        planet.population - MISSILE_FACTORY_WORKERS
+      );
+      this.recomputeBuildingPositions(planet);
+      if (planet.ownerId === 'PLAYER') {
+        this.showToast(this.tr.toastCometDestroyedMissileBuilding(planet.name, true));
+      }
+      return;
+    }
+    pick -= planet.missileFactories.length;
+    if (pick < planet.missileLaunchers.length) {
+      planet.missileLaunchers.splice(pick, 1);
+      planet.population = Math.max(
+        0,
+        planet.population - MISSILE_LAUNCHER_WORKERS
+      );
+      this.recomputeBuildingPositions(planet);
+      if (planet.ownerId === 'PLAYER') {
+        this.showToast(this.tr.toastCometDestroyedMissileBuilding(planet.name, false));
       }
     }
   }
@@ -2841,10 +3991,8 @@ export class SpaceWarSimulation {
         planet.shipCounter = 0;
       }
 
-      // 3. AI Economy Expansion, Cannons & Planetary Shield (respecting 20-building cap)
-      const workersUsed =
-        planet.factories.length * FACTORY_WORKERS +
-        planet.hangars.length * HANGAR_WORKERS;
+      // 3. AI Economy Expansion, Cannons, Missiles & Planetary Shield (respecting 50-building cap)
+      const workersUsed = this.getPlanetWorkersUsed(planet, false);
       const idlePop = planet.population - workersUsed;
       const factionCoins = this.getFactionCoins(planet.ownerId);
       const totalBuildings = this.getPlanetBuildingCount(planet);
@@ -2855,6 +4003,7 @@ export class SpaceWarSimulation {
           : this.config.difficulty === 'tactique'
           ? 3
           : 4;
+      const maxMissileBuildings = this.config.difficulty === 'normale' ? 1 : 2;
 
       if (
         !planet.hasShield &&
@@ -2907,6 +4056,45 @@ export class SpaceWarSimulation {
         }
       } else if (
         totalBuildings < MAX_BUILDINGS_PER_PLANET &&
+        planet.missileLaunchers.length < maxMissileBuildings &&
+        planet.factories.length >= 2 &&
+        idlePop >= MISSILE_LAUNCHER_WORKERS &&
+        factionCoins >= MISSILE_LAUNCHER_COST + 220
+      ) {
+        if (this.spendFactionCoins(planet.ownerId, planet, MISSILE_LAUNCHER_COST)) {
+          planet.missileLaunchers.push({
+            id: uid('ml'),
+            planetId: planet.id,
+            localX: 0,
+            localY: 0,
+            capacity: MISSILE_LAUNCHER_CAPACITY,
+            missiles: [],
+            onStrike: false,
+          });
+          this.recomputeBuildingPositions(planet);
+        }
+      } else if (
+        totalBuildings < MAX_BUILDINGS_PER_PLANET &&
+        planet.missileFactories.length < maxMissileBuildings &&
+        planet.missileLaunchers.length >= 1 &&
+        idlePop >= MISSILE_FACTORY_WORKERS &&
+        factionCoins >= MISSILE_FACTORY_COST + 240
+      ) {
+        if (this.spendFactionCoins(planet.ownerId, planet, MISSILE_FACTORY_COST)) {
+          planet.missileFactories.push({
+            id: uid('mf'),
+            planetId: planet.id,
+            localX: 0,
+            localY: 0,
+            storedCount: 0,
+            tier: 0,
+            cycleTimer: 0,
+            onStrike: false,
+          });
+          this.recomputeBuildingPositions(planet);
+        }
+      } else if (
+        totalBuildings < MAX_BUILDINGS_PER_PLANET &&
         planet.cannons.length < maxCannons &&
         planet.factories.length >= 2 &&
         factionCoins >= CANNON_COST + 200
@@ -2917,6 +4105,17 @@ export class SpaceWarSimulation {
             planetId: planet.id,
             cooldown: 0,
           });
+        }
+      }
+
+      // 3b. AI Missile Volley Launch
+      if (planet.missileLaunchers.length > 0 && planet.missileLaunchQueue.length === 0) {
+        const mInfo = this.getPlanetMissileStorage(planet);
+        if (
+          (mInfo.used >= 30 || mInfo.totalCount >= 12) &&
+          this.planets.some((p) => p.ownerId !== planet.ownerId)
+        ) {
+          this.launchAllMissilesOnPlanet(planet.id);
         }
       }
 
@@ -3029,6 +4228,9 @@ export class SpaceWarSimulation {
     for (const sw of this.shockwaves) sw.ttl -= dt;
     this.shockwaves = this.shockwaves.filter((sw) => sw.ttl > 0);
 
+    for (const ne of this.nuclearEffects) ne.ttl -= dt;
+    this.nuclearEffects = this.nuclearEffects.filter((ne) => ne.ttl > 0);
+
     for (const f of this.floatingLabels) {
       f.ttl -= dt;
       f.y -= 18 * dt;
@@ -3064,13 +4266,8 @@ export class SpaceWarSimulation {
 
     const planetSummaries = this.planets.map((p) => {
       const isPlayer = p.ownerId === 'PLAYER';
-      const activeFacs = p.factories.filter((f) => !f.onStrike).length;
-      const activeHans = p.hangars.filter((h) => !h.onStrike).length;
-      const activeWorkers =
-        activeFacs * FACTORY_WORKERS + activeHans * HANGAR_WORKERS;
-      const workersUsed =
-        p.factories.length * FACTORY_WORKERS +
-        p.hangars.length * HANGAR_WORKERS;
+      const activeWorkers = this.getPlanetWorkersUsed(p, true);
+      const workersUsed = this.getPlanetWorkersUsed(p, false);
       const nonWorking = Math.max(0, p.population - activeWorkers);
       const netPerSec =
         nonWorking * IDLE_INCOME_PER_SEC - activeWorkers * WORKER_WAGE_PER_SEC;
@@ -3088,7 +4285,10 @@ export class SpaceWarSimulation {
       ).length;
       const anyOnStrike =
         p.factories.some((f) => f.onStrike) ||
-        p.hangars.some((h) => h.onStrike);
+        p.hangars.some((h) => h.onStrike) ||
+        p.missileFactories.some((mf) => mf.onStrike) ||
+        p.missileLaunchers.some((ml) => ml.onStrike);
+      const mInfo = this.getPlanetMissileStorage(p);
 
       if (isPlayer) {
         playerCoins += p.coins;
@@ -3138,6 +4338,26 @@ export class SpaceWarSimulation {
             ? h.ships.filter((s) => s.hangarTime >= TUP_DURATION).length
             : -1,
         })),
+        missileFactories: p.missileFactories.map((mf) => ({
+          id: mf.id,
+          storedCount: mf.storedCount,
+          tier: mf.tier,
+          progress: Math.min(1, mf.cycleTimer / MISSILE_FACTORY_CYCLE_DURATION),
+          onStrike: mf.onStrike,
+        })),
+        missileLaunchers: p.missileLaunchers.map((ml) => ({
+          id: ml.id,
+          used: isPlayer ? this.getLauncherStorageUsed(ml) : -1,
+          capacity: ml.capacity,
+          onStrike: ml.onStrike,
+        })),
+        totalMissilesCount: isPlayer ? mInfo.totalCount : -1,
+        missileStorageUsed: isPlayer ? mInfo.used : -1,
+        missileStorageCapacity: mInfo.capacity,
+        missileLaunchQueueCount: p.missileLaunchQueue.length,
+        missileCounts: isPlayer
+          ? mInfo.counts
+          : { MB: -1, MA: -1, SM: -1, MN: -1, MH: -1 },
       };
     });
 

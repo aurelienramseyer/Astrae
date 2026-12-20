@@ -9,6 +9,10 @@ import {
   HANGAR_WORKERS,
   MAX_N_RATIO,
   MIN_N_RATIO,
+  MISSILE_FACTORY_COST,
+  MISSILE_FACTORY_WORKERS,
+  MISSILE_LAUNCHER_COST,
+  MISSILE_LAUNCHER_WORKERS,
   PLANET_SHIELD_COST,
 } from '../game/constants';
 import { Language, PlanetHudSummary } from '../game/types';
@@ -31,9 +35,14 @@ interface PlanetInspectorProps {
   onBuyFactory: (planetId: string) => void;
   onBuyHangar: (planetId: string) => void;
   onBuyCannon: (planetId: string) => void;
+  onBuyMissileFactory: (planetId: string) => void;
+  onBuyMissileLauncher: (planetId: string) => void;
   onSellFactory: (planetId: string) => void;
   onSellHangar: (planetId: string) => void;
   onSellCannon: (planetId: string) => void;
+  onSellMissileFactory: (planetId: string) => void;
+  onSellMissileLauncher: (planetId: string) => void;
+  onLaunchMissiles: (planetId: string) => void;
   onBuyShield: (planetId: string) => void;
   onDeployAllHangars: (planetId: string) => void;
   onFocusPlanet: (planetId: string) => void;
@@ -50,9 +59,14 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
   onBuyFactory,
   onBuyHangar,
   onBuyCannon,
+  onBuyMissileFactory,
+  onBuyMissileLauncher,
   onSellFactory,
   onSellHangar,
   onSellCannon,
+  onSellMissileFactory,
+  onSellMissileLauncher,
+  onLaunchMissiles,
   onBuyShield,
   onDeployAllHangars,
   onFocusPlanet,
@@ -75,7 +89,11 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
   const idlePop = Math.max(0, planet.population - planet.workersUsed);
   const totalBuildings =
-    planet.factories.length + planet.hangars.length + planet.cannonsCount;
+    planet.factories.length +
+    planet.hangars.length +
+    planet.cannonsCount +
+    planet.missileFactories.length +
+    planet.missileLaunchers.length;
   const atBuildingCap = totalBuildings >= planet.maxBuildings;
   const canAffordFactory =
     !atBuildingCap &&
@@ -86,9 +104,18 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
     playerCoins >= HANGAR_COST &&
     idlePop >= HANGAR_WORKERS;
   const canAffordCannon = !atBuildingCap && playerCoins >= CANNON_COST;
+  const canAffordMissileFactory =
+    !atBuildingCap &&
+    playerCoins >= MISSILE_FACTORY_COST &&
+    idlePop >= MISSILE_FACTORY_WORKERS;
+  const canAffordMissileLauncher =
+    !atBuildingCap &&
+    playerCoins >= MISSILE_LAUNCHER_COST &&
+    idlePop >= MISSILE_LAUNCHER_WORKERS;
   const canBuyShield =
     playerCoins >= PLANET_SHIELD_COST &&
     (!planet.hasShield || planet.shieldHp < planet.maxShieldHp);
+  const totalLaunchableMissiles = Math.max(0, planet.totalMissilesCount);
 
   const totalHangarShips = planet.hangars.reduce(
     (sum, h) => sum + Math.max(0, h.count),
@@ -153,6 +180,16 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {planet.isPlayer && totalLaunchableMissiles > 0 && (
+              <button
+                type="button"
+                onClick={() => onLaunchMissiles(planet.id)}
+                disabled={planet.anyOnStrike}
+                className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 disabled:opacity-40 text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+              >
+                {tr.launchMissilesShort(totalLaunchableMissiles)}
+              </button>
+            )}
             {planet.isPlayer && totalHangarShips > 0 && (
               <button
                 type="button"
@@ -255,6 +292,12 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             </span>
             <span>
               {tr.visibleCannons}: {planet.cannonsCount}
+            </span>
+            <span>
+              {tr.visibleMissileFactories}: {planet.missileFactories.length}
+            </span>
+            <span>
+              {tr.visibleMissileLaunchers}: {planet.missileLaunchers.length} ({tr.hiddenShort})
             </span>
             <span>
               {tr.orbitalDestroyers}: {planet.orbitalDestroyerCount}
@@ -371,7 +414,73 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   +{CANNON_COST / 2}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyMissileFactory(planet.id)}
+                disabled={!canAffordMissileFactory}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-orange-500/35 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="font-semibold text-orange-200">{tr.addMissileFactory}</span>
+                <span className="font-mono-tabular text-amber-300">
+                  {MISSILE_FACTORY_COST}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyMissileLauncher(planet.id)}
+                disabled={!canAffordMissileLauncher}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-rose-500/35 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="font-semibold text-rose-200">{tr.addMissileLauncher}</span>
+                <span className="font-mono-tabular text-amber-300">
+                  {MISSILE_LAUNCHER_COST}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellMissileFactory(planet.id)}
+                disabled={planet.missileFactories.length === 0}
+                className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900/90 disabled:opacity-35 border border-slate-700/60 text-[10px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellMissileFactory}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{MISSILE_FACTORY_COST / 2}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellMissileLauncher(planet.id)}
+                disabled={planet.missileLaunchers.length === 0}
+                className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900/90 disabled:opacity-35 border border-slate-700/60 text-[10px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellMissileLauncher}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{MISSILE_LAUNCHER_COST / 2}
+                </span>
+              </button>
             </div>
+
+            {(totalLaunchableMissiles > 0 || planet.missileLaunchQueueCount > 0) && (
+              <button
+                type="button"
+                onClick={() => onLaunchMissiles(planet.id)}
+                disabled={totalLaunchableMissiles === 0}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-rose-950/80 disabled:opacity-45 border border-rose-500/50 text-[11px] font-semibold text-rose-200 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span>
+                  {planet.missileLaunchQueueCount > 0 && totalLaunchableMissiles === 0
+                    ? tr.launchingMissiles(planet.missileLaunchQueueCount)
+                    : tr.launchMissilesBtn(totalLaunchableMissiles)}
+                </span>
+                <span className="font-mono-tabular text-[10px] text-rose-300">
+                  MB:{planet.missileCounts.MB} MA:{planet.missileCounts.MA} SM:{planet.missileCounts.SM} MN:{planet.missileCounts.MN} MH:{planet.missileCounts.MH}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -396,6 +505,8 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   planet.factories.length,
                   planet.hangars.length,
                   planet.cannonsCount,
+                  planet.missileFactories.length,
+                  planet.missileLaunchers.length,
                   planet.maxBuildings
                 )}{' '}
                 ({totalHangarShips} {tr.shipsUnit})
@@ -504,6 +615,18 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             <span>{tr.visibleCannons}</span>
             <span className="font-mono-tabular text-slate-200">
               {planet.cannonsCount}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span>{tr.visibleMissileFactories}</span>
+            <span className="font-mono-tabular text-slate-200">
+              {planet.missileFactories.length}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span>{tr.visibleMissileLaunchers}</span>
+            <span className="font-mono-tabular text-slate-200">
+              {planet.missileLaunchers.length} ({tr.hiddenRoster})
             </span>
           </div>
           <div className="flex justify-between">
@@ -657,7 +780,94 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   +{CANNON_COST / 2}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyMissileFactory(planet.id)}
+                disabled={!canAffordMissileFactory}
+                title={
+                  atBuildingCap
+                    ? tr.toastBuildingLimitShort(planet.maxBuildings)
+                    : idlePop < MISSILE_FACTORY_WORKERS
+                    ? tr.toastInsufficientWorkforceShort
+                    : `${MISSILE_FACTORY_COST} ${tr.coinsLabel}`
+                }
+                className="flex flex-col items-start px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 disabled:opacity-45 border border-orange-500/35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-xs font-semibold text-orange-200 whitespace-nowrap">
+                  {tr.addMissileFactory}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-amber-300">
+                  {MISSILE_FACTORY_COST} · {MISSILE_FACTORY_WORKERS} {tr.habUnit}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onBuyMissileLauncher(planet.id)}
+                disabled={!canAffordMissileLauncher}
+                title={
+                  atBuildingCap
+                    ? tr.toastBuildingLimitShort(planet.maxBuildings)
+                    : idlePop < MISSILE_LAUNCHER_WORKERS
+                    ? tr.toastInsufficientWorkforceShort
+                    : `${MISSILE_LAUNCHER_COST} ${tr.coinsLabel}`
+                }
+                className="flex flex-col items-start px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 disabled:opacity-45 border border-rose-500/35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-xs font-semibold text-rose-200 whitespace-nowrap">
+                  {tr.addMissileLauncher}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-amber-300">
+                  {MISSILE_LAUNCHER_COST} · {MISSILE_LAUNCHER_WORKERS} {tr.habUnit}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellMissileFactory(planet.id)}
+                disabled={planet.missileFactories.length === 0}
+                className="flex items-center justify-between px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-800 disabled:opacity-35 border border-slate-700/60 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellMissileFactory}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{MISSILE_FACTORY_COST / 2}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSellMissileLauncher(planet.id)}
+                disabled={planet.missileLaunchers.length === 0}
+                className="flex items-center justify-between px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-800 disabled:opacity-35 border border-slate-700/60 text-[11px] cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="text-slate-300">{tr.sellMissileLauncher}</span>
+                <span className="font-mono-tabular text-emerald-400">
+                  +{MISSILE_LAUNCHER_COST / 2}
+                </span>
+              </button>
             </div>
+
+            {planet.missileLaunchers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onLaunchMissiles(planet.id)}
+                disabled={totalLaunchableMissiles === 0}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-rose-950/75 hover:bg-rose-900/75 disabled:opacity-45 border border-rose-500/50 text-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span className="font-semibold text-rose-200">
+                  {planet.missileLaunchQueueCount > 0 && totalLaunchableMissiles === 0
+                    ? tr.launchingMissiles(planet.missileLaunchQueueCount)
+                    : tr.launchMissilesBtn(totalLaunchableMissiles)}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-rose-300">
+                  {tr.missileStorageLabel(
+                    planet.missileStorageUsed,
+                    planet.missileStorageCapacity
+                  )}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -678,12 +888,14 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
           {/* Buildings Status */}
           <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-slate-400">
-              <span>
+            <div className="flex items-center justify-between gap-2 text-slate-400">
+              <span className="font-mono-tabular text-[11px] truncate">
                 {tr.factoriesHeader(
                   planet.factories.length,
                   planet.hangars.length,
                   planet.cannonsCount,
+                  planet.missileFactories.length,
+                  planet.missileLaunchers.length,
                   planet.maxBuildings
                 )}
               </span>
@@ -692,7 +904,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                   type="button"
                   onClick={() => onDeployAllHangars(planet.id)}
                   disabled={planet.anyOnStrike}
-                  className="text-sky-400 hover:text-sky-300 disabled:text-slate-500 font-medium cursor-pointer disabled:cursor-not-allowed"
+                  className="text-sky-400 hover:text-sky-300 disabled:text-slate-500 font-medium cursor-pointer disabled:cursor-not-allowed shrink-0"
                 >
                   {tr.deployHangarsBtn(totalHangarShips)}
                 </button>
@@ -730,6 +942,15 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
                 </span>
               ))}
             </div>
+            {planet.missileLaunchers.length > 0 && (
+              <div className="font-mono-tabular text-[11px] text-rose-300 flex flex-wrap gap-x-2">
+                <span>MB:{planet.missileCounts.MB}</span>
+                <span>MA:{planet.missileCounts.MA}</span>
+                <span>SM:{planet.missileCounts.SM}</span>
+                <span>MN:{planet.missileCounts.MN}</span>
+                <span>MH:{planet.missileCounts.MH}</span>
+              </div>
+            )}
           </div>
         </div>
       )}

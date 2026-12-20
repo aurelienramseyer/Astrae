@@ -4,7 +4,13 @@ import { audioFX } from './AudioFX';
 import { DEFAULT_ASTEROID_COUNT } from './constants';
 import { SpaceWarScene } from './PhaserScene';
 import { SpaceWarSimulation } from './Simulation';
-import { DragToolMode, GameConfig, HudSnapshot, Language } from './types';
+import {
+  BuildingType,
+  DragToolMode,
+  GameConfig,
+  HudSnapshot,
+  Language,
+} from './types';
 
 export class GameController {
   public sim: SpaceWarSimulation;
@@ -91,13 +97,18 @@ export class GameController {
     this.emitHud();
   }
 
-  public buyBuilding(planetId: string, type: 'FACTORY' | 'HANGAR' | 'CANNON') {
+  public buyBuilding(planetId: string, type: BuildingType) {
     this.sim.buyBuilding(planetId, type);
     this.emitHud();
   }
 
-  public sellBuilding(planetId: string, type: 'FACTORY' | 'HANGAR' | 'CANNON') {
+  public sellBuilding(planetId: string, type: BuildingType) {
     this.sim.sellBuilding(planetId, type);
+    this.emitHud();
+  }
+
+  public launchAllMissiles(planetId: string) {
+    this.sim.launchAllMissilesOnPlanet(planetId);
     this.emitHud();
   }
 

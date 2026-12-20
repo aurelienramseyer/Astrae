@@ -3,12 +3,15 @@ import { getTranslations } from '../i18n';
 import {
   DEATH_STAR_CHARGE_DURATION,
   FACTIONS,
+  FACTORY_CYCLE_DURATION,
   FIRST_ORBIT_RADIUS,
+  MISSILE_FACTORY_CYCLE_DURATION,
+  MISSILE_TYPES_BY_TIER,
   ORBIT_STEP,
   STAR_RADIUS,
 } from './constants';
 import { SpaceWarSimulation } from './Simulation';
-import { HudSnapshot, Planet, Ship } from './types';
+import { ActiveMissile, HudSnapshot, NuclearEffect, Planet, Ship } from './types';
 
 interface StarPoint {
   x: number;
@@ -863,33 +866,85 @@ export class SpaceWarScene extends Phaser.Scene {
         );
       }
 
-      // Factories
+      // Factories (simplified industrial hall: sawtooth roof + twin smokestacks)
       for (const fac of planet.factories) {
         const fx = planet.x + fac.localX;
         const fy = planet.y + fac.localY;
-        const size = 9;
+        const bodyW = 20;
+        const bodyH = 12;
+        const left = fx - bodyW / 2;
+        const top = fy - 4;
+        const bottom = top + bodyH;
+        const wallFill = fac.onStrike ? 0x451a03 : 0x0f172a;
+        const roofFill = fac.onStrike ? 0x78350f : 0x1e293b;
+        const borderCol = fac.onStrike ? 0xf59e0b : faction.colorHex;
 
-        this.worldGraphics.fillStyle(
-          fac.onStrike ? 0x451a03 : 0x0f172a,
-          0.95
-        );
-        this.worldGraphics.fillRect(fx - size, fy - size, size * 2, size * 2);
-        this.worldGraphics.lineStyle(
-          1.5,
-          fac.onStrike ? 0xf59e0b : faction.colorHex,
-          0.95
-        );
-        this.worldGraphics.strokeRect(fx - size, fy - size, size * 2, size * 2);
+        // Subtle ground shadow
+        this.worldGraphics.fillStyle(0x020617, 0.45);
+        this.worldGraphics.fillRect(left + 1.5, top + 2, bodyW, bodyH);
 
-        const pct = Math.min(1, fac.cycleTimer / 2.8);
+        // Twin smokestacks on the right side
+        const stack1X = fx + 3.5;
+        const stack2X = fx + 7.2;
+        this.worldGraphics.fillStyle(fac.onStrike ? 0x573015 : 0x334155, 0.95);
+        this.worldGraphics.fillRect(stack1X - 1.5, top - 9, 3, 9);
+        this.worldGraphics.fillRect(stack2X - 1.3, top - 7, 2.6, 7);
+        this.worldGraphics.lineStyle(1, borderCol, 0.75);
+        this.worldGraphics.strokeRect(stack1X - 1.5, top - 9, 3, 9);
+        this.worldGraphics.strokeRect(stack2X - 1.3, top - 7, 2.6, 7);
+        // Chimney rim caps
+        this.worldGraphics.fillStyle(borderCol, 0.9);
+        this.worldGraphics.fillRect(stack1X - 2, top - 9.8, 4, 1.4);
+        this.worldGraphics.fillRect(stack2X - 1.8, top - 7.8, 3.6, 1.3);
+
+        // Subtle drifting smoke puffs when active
+        if (!fac.onStrike) {
+          for (let sp = 0; sp < 2; sp++) {
+            const phase = (tSec * 0.75 + sp * 0.5 + fac.localX * 0.03) % 1;
+            const px = stack1X + phase * 4.5 + Math.sin(tSec * 2 + sp * 3) * 0.8;
+            const py = top - 11 - phase * 6.5;
+            const r = 1.2 + phase * 1.9;
+            this.worldGraphics.fillStyle(0xcbd5e1, (1 - phase) * 0.36);
+            this.worldGraphics.fillCircle(px, py, r);
+          }
+        }
+
+        // Sawtooth industrial roof (2 angled bays on the left/center)
+        const roofPts = [
+          new Phaser.Math.Vector2(left, top),
+          new Phaser.Math.Vector2(left, top - 4.5),
+          new Phaser.Math.Vector2(left + 5.8, top - 0.8),
+          new Phaser.Math.Vector2(left + 5.8, top - 4.5),
+          new Phaser.Math.Vector2(left + 11.6, top - 0.8),
+          new Phaser.Math.Vector2(left + 11.6, top),
+        ];
+        this.worldGraphics.fillStyle(roofFill, 0.98);
+        this.worldGraphics.fillPoints(roofPts, true);
+        this.worldGraphics.lineStyle(1.2, borderCol, 0.9);
+        this.worldGraphics.strokePoints(roofPts, true);
+
+        // Main factory hall
+        this.worldGraphics.fillStyle(wallFill, 0.96);
+        this.worldGraphics.fillRect(left, top, bodyW, bodyH);
+        this.worldGraphics.lineStyle(1.4, borderCol, 0.95);
+        this.worldGraphics.strokeRect(left, top, bodyW, bodyH);
+
+        // Subtle metallic header strip separating roof & counter
+        this.worldGraphics.lineStyle(1, borderCol, 0.35);
+        this.worldGraphics.lineBetween(left + 1, top + 1.5, left + bodyW - 1, top + 1.5);
+
+        // Production cycle progress bar along the foundation
+        const pct = Math.min(1, fac.cycleTimer / FACTORY_CYCLE_DURATION);
+        this.worldGraphics.fillStyle(0x020617, 0.85);
+        this.worldGraphics.fillRect(left + 1.5, bottom - 2.8, bodyW - 3, 2);
         this.worldGraphics.fillStyle(
           fac.onStrike ? 0xf59e0b : 0x38bdf8,
-          0.9
+          0.95
         );
         this.worldGraphics.fillRect(
-          fx - size + 2,
-          fy + size - 3,
-          (size * 2 - 4) * pct,
+          left + 1.5,
+          bottom - 2.8,
+          (bodyW - 3) * pct,
           2
         );
 
@@ -919,35 +974,102 @@ export class SpaceWarScene extends Phaser.Scene {
         } else {
           txt.setText(`${fac.storedShips}`).setColor('#F8FAFC');
         }
-        txt.setPosition(fx, fy - 1).setVisible(true);
+        txt.setPosition(fx, top + 5.2).setVisible(true);
       }
 
-      // Hangars
+      // Hangars (simplified aerospace dome bay: arched hull + wide shutter door + apron)
       for (const han of planet.hangars) {
         const hx = planet.x + han.localX;
         const hy = planet.y + han.localY;
-        const w = 12;
-        const h = 9;
+        const hw = 12.5; // half width
+        const baseY = hy + 8;
+        const wallTopY = hy + 0.5;
+        const archH = 10;
+        const shellFill = han.onStrike ? 0x451a03 : 0x1e293b;
+        const shellDark = han.onStrike ? 0x2b1102 : 0x0b1220;
+        const trimCol = han.onStrike ? 0xf59e0b : 0x94a3b8;
+        const accentCol = han.onStrike ? 0xf59e0b : faction.colorHex;
 
+        // Subtle landing apron extending slightly below the bay door
+        this.worldGraphics.fillStyle(0x020617, 0.5);
+        this.worldGraphics.fillRect(hx - hw + 2.5, baseY, (hw - 2.5) * 2, 3.2);
+        this.worldGraphics.lineStyle(1, accentCol, 0.45);
+        this.worldGraphics.lineBetween(hx - hw + 3, baseY + 2.8, hx + hw - 3, baseY + 2.8);
+
+        // Ground shadow under hull
+        this.worldGraphics.fillStyle(0x020617, 0.4);
+        this.worldGraphics.fillRect(hx - hw + 1.5, wallTopY + 1, hw * 2, baseY - wallTopY);
+
+        // Arched hangar shell polygon (flat bottom, vertical side skirts, curved top vault)
+        const shellPts: Phaser.Math.Vector2[] = [
+          new Phaser.Math.Vector2(hx - hw, baseY),
+          new Phaser.Math.Vector2(hx - hw, wallTopY),
+        ];
+        const segs = 10;
+        for (let s = 0; s <= segs; s++) {
+          const a = Math.PI + (s / segs) * Math.PI;
+          shellPts.push(
+            new Phaser.Math.Vector2(
+              hx + Math.cos(a) * hw,
+              wallTopY + Math.sin(a) * archH
+            )
+          );
+        }
+        shellPts.push(new Phaser.Math.Vector2(hx + hw, baseY));
+
+        this.worldGraphics.fillStyle(shellFill, 0.96);
+        this.worldGraphics.fillPoints(shellPts, true);
+        this.worldGraphics.lineStyle(1.4, trimCol, 0.95);
+        this.worldGraphics.strokePoints(shellPts, true);
+
+        // Subtle vertical structural ribs along the arched vault
+        this.worldGraphics.lineStyle(1, trimCol, 0.28);
+        for (const rxOff of [-6.5, 6.5]) {
+          const ratio = Math.max(0, 1 - (rxOff / hw) ** 2);
+          const ribTopY = wallTopY - Math.sqrt(ratio) * archH + 1;
+          this.worldGraphics.lineBetween(hx + rxOff, ribTopY, hx + rxOff, baseY - 1);
+        }
+
+        // Recessed wide hangar bay door at the bottom center
+        const doorW = 15;
+        const doorH = 4.6;
+        const doorY = baseY - doorH;
+        this.worldGraphics.fillStyle(shellDark, 0.98);
+        this.worldGraphics.fillRect(hx - doorW / 2, doorY, doorW, doorH);
+        this.worldGraphics.lineStyle(1, accentCol, 0.7);
+        this.worldGraphics.strokeRect(hx - doorW / 2, doorY, doorW, doorH);
+
+        // Horizontal shutter slat line when on strike, or glowing deck dots for player
+        if (han.onStrike) {
+          this.worldGraphics.lineStyle(1, 0xf59e0b, 0.55);
+          this.worldGraphics.lineBetween(hx - doorW / 2 + 1, doorY + 2.3, hx + doorW / 2 - 1, doorY + 2.3);
+        } else if (planet.ownerId === 'PLAYER') {
+          const visualDots = Math.min(6, Math.ceil(han.ships.length / 15));
+          for (let d = 0; d < visualDots; d++) {
+            this.worldGraphics.fillStyle(0x38bdf8, 0.9);
+            this.worldGraphics.fillCircle(hx - 5.5 + d * 2.2, doorY + 2.3, 0.95);
+          }
+        } else {
+          // Faint enemy bay divider slats
+          this.worldGraphics.lineStyle(1, 0x475569, 0.6);
+          this.worldGraphics.lineBetween(hx - doorW / 2 + 1, doorY + 2.3, hx + doorW / 2 - 1, doorY + 2.3);
+        }
+
+        // Small pulsing beacon dot at the apex of the arch
+        const beaconAlpha = 0.55 + 0.4 * Math.sin(tSec * 3.2 + han.localY);
         this.worldGraphics.fillStyle(
-          han.onStrike ? 0x451a03 : 0x1e293b,
-          0.95
+          han.onStrike ? 0xf59e0b : accentCol,
+          beaconAlpha
         );
-        this.worldGraphics.fillRoundedRect(hx - w, hy - h, w * 2, h * 2, 4);
-        this.worldGraphics.lineStyle(
-          1.5,
-          han.onStrike ? 0xf59e0b : 0x94a3b8,
-          0.95
-        );
-        this.worldGraphics.strokeRoundedRect(hx - w, hy - h, w * 2, h * 2, 4);
+        this.worldGraphics.fillCircle(hx, wallTopY - archH - 0.3, 1.3);
+
+        // Corner runway guide ticks on apron
+        this.worldGraphics.fillStyle(han.onStrike ? 0xf59e0b : 0x38bdf8, 0.65);
+        this.worldGraphics.fillRect(hx - doorW / 2 - 0.5, baseY + 0.8, 1.4, 1.4);
+        this.worldGraphics.fillRect(hx + doorW / 2 - 0.9, baseY + 0.8, 1.4, 1.4);
 
         const txt = this.getBuildingLabel(bLabelIdx++);
         if (planet.ownerId === 'PLAYER') {
-          const visualDots = Math.min(6, Math.ceil(han.ships.length / 15));
-          for (let d = 0; d < visualDots; d++) {
-            this.worldGraphics.fillStyle(0x38bdf8, 0.75);
-            this.worldGraphics.fillCircle(hx - 7 + d * 2.8, hy + 5, 1.1);
-          }
           txt
             .setText(
               han.onStrike
@@ -958,7 +1080,109 @@ export class SpaceWarScene extends Phaser.Scene {
         } else {
           txt.setText('?').setColor('#64748B');
         }
-        txt.setPosition(hx, hy - 1).setVisible(true);
+        txt.setPosition(hx, hy - 2).setVisible(true);
+      }
+
+      // Missile Factories (simplified silo pad + upright warhead + cycle bar)
+      for (const mf of planet.missileFactories) {
+        const mx = planet.x + mf.localX;
+        const my = planet.y + mf.localY;
+        const borderCol = mf.onStrike ? 0xf59e0b : 0xf97316;
+        const fillCol = mf.onStrike ? 0x451a03 : 0x1e293b;
+
+        // Shadow & concrete pad
+        this.worldGraphics.fillStyle(0x020617, 0.45);
+        this.worldGraphics.fillRect(mx - 8.5, my - 5, 19, 13);
+        this.worldGraphics.fillStyle(fillCol, 0.96);
+        this.worldGraphics.fillRect(mx - 9.5, my - 6, 19, 12);
+        this.worldGraphics.lineStyle(1.3, borderCol, 0.95);
+        this.worldGraphics.strokeRect(mx - 9.5, my - 6, 19, 12);
+
+        // Upright miniature missile nose sticking out top-left
+        this.worldGraphics.fillStyle(mf.onStrike ? 0xf59e0b : 0xfef08a, 0.95);
+        const nose = [
+          new Phaser.Math.Vector2(mx - 6, my - 11.5),
+          new Phaser.Math.Vector2(mx - 8.2, my - 6),
+          new Phaser.Math.Vector2(mx - 3.8, my - 6),
+        ];
+        this.worldGraphics.fillPoints(nose, true);
+        this.worldGraphics.fillStyle(0x64748b, 0.9);
+        this.worldGraphics.fillRect(mx + 3.5, my - 10, 2, 4);
+
+        // Cycle progress bar
+        const pct = Math.min(1, mf.cycleTimer / MISSILE_FACTORY_CYCLE_DURATION);
+        this.worldGraphics.fillStyle(0x020617, 0.85);
+        this.worldGraphics.fillRect(mx - 8, my + 3.2, 16, 2);
+        this.worldGraphics.fillStyle(mf.onStrike ? 0xf59e0b : 0xf97316, 0.95);
+        this.worldGraphics.fillRect(mx - 8, my + 3.2, 16 * pct, 2);
+
+        const txt = this.getBuildingLabel(bLabelIdx++);
+        if (mf.onStrike) {
+          txt.setText(getTranslations(this.sim.language).canvasStrike).setColor('#F59E0B');
+        } else if (mf.storedCount > 0) {
+          const tCode = MISSILE_TYPES_BY_TIER[mf.tier];
+          const short =
+            tCode === 'MB'
+              ? `${mf.storedCount}`
+              : tCode === 'MA'
+              ? `A${mf.storedCount}`
+              : tCode === 'SM'
+              ? `S${mf.storedCount}`
+              : tCode === 'MN'
+              ? `N${mf.storedCount}`
+              : `H${mf.storedCount}`;
+          const col =
+            tCode === 'MH'
+              ? '#67E8F9'
+              : tCode === 'MN'
+              ? '#FDE047'
+              : tCode === 'SM'
+              ? '#A7F3D0'
+              : tCode === 'MA'
+              ? '#FB923C'
+              : '#F8FAFC';
+          txt.setText(short).setColor(col);
+        } else {
+          txt.setText('M').setColor('#FDBA74');
+        }
+        txt.setPosition(mx, my - 1.2).setVisible(true);
+      }
+
+      // Missile Launchers (angled twin launch rail pad)
+      for (const ml of planet.missileLaunchers) {
+        const lx = planet.x + ml.localX;
+        const ly = planet.y + ml.localY;
+        const borderCol = ml.onStrike ? 0xf59e0b : faction.colorHex;
+        const fillCol = ml.onStrike ? 0x451a03 : 0x0f172a;
+
+        // Shadow & circular/octagonal launch pad
+        this.worldGraphics.fillStyle(0x020617, 0.45);
+        this.worldGraphics.fillCircle(lx + 1, ly + 1.5, 9.5);
+        this.worldGraphics.fillStyle(fillCol, 0.96);
+        this.worldGraphics.fillCircle(lx, ly, 9.2);
+        this.worldGraphics.lineStyle(1.4, borderCol, 0.95);
+        this.worldGraphics.strokeCircle(lx, ly, 9.2);
+
+        // Angled twin launch rails protruding upward-right
+        this.worldGraphics.lineStyle(2, ml.onStrike ? 0xf59e0b : 0xe2e8f0, 0.92);
+        this.worldGraphics.lineBetween(lx - 4, ly - 5, lx + 4, ly - 10.5);
+        this.worldGraphics.lineBetween(lx - 1.5, ly - 3, lx + 6.5, ly - 8.5);
+        this.worldGraphics.fillStyle(ml.onStrike ? 0xf59e0b : 0xf43f5e, 0.95);
+        this.worldGraphics.fillCircle(lx + 4.5, ly - 10.8, 1.5);
+
+        const txt = this.getBuildingLabel(bLabelIdx++);
+        if (planet.ownerId === 'PLAYER') {
+          txt
+            .setText(
+              ml.onStrike
+                ? getTranslations(this.sim.language).canvasStrike
+                : `${ml.missiles.length}`
+            )
+            .setColor(ml.onStrike ? '#F59E0B' : '#FCA5A5');
+        } else {
+          txt.setText('?').setColor('#64748B');
+        }
+        txt.setPosition(lx, ly + 0.5).setVisible(true);
       }
 
       // Planet Name & Orbital Count Label
@@ -1021,7 +1245,12 @@ export class SpaceWarScene extends Phaser.Scene {
       this.worldGraphics.fillCircle(comet.x - 2, comet.y - 2, comet.radius * 0.45);
     }
 
-    // 5. Lasers, Shockwaves, Particles, Floating Text
+    // 4c. Active Missiles
+    for (const m of this.sim.activeMissiles) {
+      this.drawMissile(m, tSec);
+    }
+
+    // 5. Lasers, Shockwaves, Nuclear Effects, Particles, Floating Text
     for (const l of this.sim.lasers) {
       const alpha = Math.max(0, l.ttl / l.maxTtl);
       this.fxGraphics.lineStyle(l.width, l.color, alpha);
@@ -1034,6 +1263,10 @@ export class SpaceWarScene extends Phaser.Scene {
       const alpha = Math.max(0, sw.ttl / sw.maxTtl);
       this.fxGraphics.lineStyle(sw.lineWidth, sw.color, alpha);
       this.fxGraphics.strokeCircle(sw.x, sw.y, r);
+    }
+
+    for (const ne of this.sim.nuclearEffects) {
+      this.drawNuclearEffect(ne);
     }
 
     for (const p of this.sim.particles) {
@@ -1059,6 +1292,251 @@ export class SpaceWarScene extends Phaser.Scene {
         this.fxGraphics.lineStyle(1.5 / camZoom, 0x38bdf8, 0.95);
         this.fxGraphics.strokeRect(x, y, w, h);
       }
+    }
+  }
+
+  private drawMissile(m: ActiveMissile, tSec: number) {
+    const cos = Math.cos(m.angle);
+    const sin = Math.sin(m.angle);
+    const faction = FACTIONS[m.ownerId];
+    const flash = m.hitFlash > 0;
+
+    // Exhaust plume behind missile
+    const tailColor =
+      m.type === 'MH'
+        ? 0x67e8f9
+        : m.type === 'MN'
+        ? 0xfacc15
+        : m.type === 'MA'
+        ? 0xfb923c
+        : 0xe2e8f0;
+    const tailLen = m.type === 'MH' ? 14 : m.type === 'MN' ? 11 : m.type === 'MA' ? 10 : 7;
+    this.worldGraphics.lineStyle(
+      m.type === 'MH' ? 3 : m.type === 'MN' ? 2.4 : 1.5,
+      tailColor,
+      0.55 + 0.25 * Math.sin(tSec * 28)
+    );
+    this.worldGraphics.lineBetween(
+      m.x - cos * 3,
+      m.y - sin * 3,
+      m.x - cos * tailLen,
+      m.y - sin * tailLen
+    );
+
+    if (m.type === 'SM') {
+      // Split-Missile bus carrier with tiny payload pips
+      const bodyCol = flash
+        ? 0xffffff
+        : m.smState === 'RETURNING' || m.smState === 'RELOADING'
+        ? 0x6ee7b7
+        : faction.colorHex;
+      const pts = [
+        { lx: 8, ly: 0 },
+        { lx: 3, ly: 4.5 },
+        { lx: -7, ly: 4.5 },
+        { lx: -7, ly: -4.5 },
+        { lx: 3, ly: -4.5 },
+      ].map(
+        (p) =>
+          new Phaser.Math.Vector2(
+            m.x + p.lx * cos - p.ly * sin,
+            m.y + p.lx * sin + p.ly * cos
+          )
+      );
+      this.worldGraphics.fillStyle(bodyCol, 0.96);
+      this.worldGraphics.fillPoints(pts, true);
+      this.worldGraphics.lineStyle(1.3, 0x0f172a, 0.9);
+      this.worldGraphics.strokePoints(pts, true);
+      // Payload dots (0..5 MBs remaining)
+      for (let i = 0; i < m.smPayload; i++) {
+        const lx = -4 + i * 2;
+        this.worldGraphics.fillStyle(0xfef08a, 1);
+        this.worldGraphics.fillCircle(m.x + lx * cos, m.y + lx * sin, 0.95);
+      }
+      return;
+    }
+
+    if (m.type === 'MN') {
+      // Nuclear missile: chunky yellow/black warhead with pulsing amber aura
+      this.worldGraphics.fillStyle(0xfacc15, 0.16 + 0.1 * Math.sin(tSec * 10));
+      this.worldGraphics.fillCircle(m.x, m.y, 11);
+      const pts = [
+        { lx: 9.5, ly: 0 },
+        { lx: 2, ly: 4.2 },
+        { lx: -7.5, ly: 3.5 },
+        { lx: -7.5, ly: -3.5 },
+        { lx: 2, ly: -4.2 },
+      ].map(
+        (p) =>
+          new Phaser.Math.Vector2(
+            m.x + p.lx * cos - p.ly * sin,
+            m.y + p.lx * sin + p.ly * cos
+          )
+      );
+      this.worldGraphics.fillStyle(flash ? 0xffffff : 0xfacc15, 1);
+      this.worldGraphics.fillPoints(pts, true);
+      this.worldGraphics.lineStyle(1.4, 0x090d16, 0.95);
+      this.worldGraphics.strokePoints(pts, true);
+      this.worldGraphics.fillStyle(0x090d16, 0.95);
+      this.worldGraphics.fillCircle(m.x, m.y, 1.8);
+      return;
+    }
+
+    if (m.type === 'MH') {
+      // Hydrogen missile: heavy glowing cyan-white thermonuclear warhead
+      this.worldGraphics.fillStyle(0x38bdf8, 0.22 + 0.12 * Math.sin(tSec * 12));
+      this.worldGraphics.fillCircle(m.x, m.y, 15);
+      const pts = [
+        { lx: 12, ly: 0 },
+        { lx: 3, ly: 5.5 },
+        { lx: -9, ly: 4.6 },
+        { lx: -9, ly: -4.6 },
+        { lx: 3, ly: -5.5 },
+      ].map(
+        (p) =>
+          new Phaser.Math.Vector2(
+            m.x + p.lx * cos - p.ly * sin,
+            m.y + p.lx * sin + p.ly * cos
+          )
+      );
+      this.worldGraphics.fillStyle(flash ? 0xffffff : 0xe0f2fe, 1);
+      this.worldGraphics.fillPoints(pts, true);
+      this.worldGraphics.lineStyle(1.8, 0x0ea5e9, 1);
+      this.worldGraphics.strokePoints(pts, true);
+      this.worldGraphics.fillStyle(0xfacc15, 1);
+      this.worldGraphics.fillCircle(m.x + cos * 1.5, m.y + sin * 1.5, 2.2);
+      return;
+    }
+
+    // MB / MA sleek dart missile
+    const scale = m.type === 'MA' ? 1.3 : 1.0;
+    const fillCol = flash
+      ? 0xffffff
+      : m.type === 'MA'
+      ? 0xfb923c
+      : faction.colorHex;
+    const pts = [
+      { lx: 5.5 * scale, ly: 0 },
+      { lx: -3.5 * scale, ly: 2.6 * scale },
+      { lx: -2.0 * scale, ly: 0 },
+      { lx: -3.5 * scale, ly: -2.6 * scale },
+    ].map(
+      (p) =>
+        new Phaser.Math.Vector2(
+          m.x + p.lx * cos - p.ly * sin,
+          m.y + p.lx * sin + p.ly * cos
+        )
+    );
+    this.worldGraphics.fillStyle(fillCol, 0.98);
+    this.worldGraphics.fillPoints(pts, true);
+  }
+
+  private drawNuclearEffect(ne: NuclearEffect) {
+    const t = 1 - Math.max(0, ne.ttl / ne.maxTtl); // 0 -> 1
+    const alpha = Math.max(0, 1 - t * 0.95);
+    const isH = ne.kind === 'MH_PLANET' || ne.kind === 'MH_SPACE';
+
+    if (ne.kind === 'MN_SPACE' || ne.kind === 'MH_SPACE') {
+      const r = Math.max(6, ne.maxRadius * Math.min(1, t * 1.35));
+      this.fxGraphics.fillStyle(
+        isH ? 0x38bdf8 : 0xfacc15,
+        Math.max(0, (1 - t) * (isH ? 0.28 : 0.22))
+      );
+      this.fxGraphics.fillCircle(ne.x, ne.y, r);
+      this.fxGraphics.lineStyle(isH ? 4.5 : 3, isH ? 0xe0f2fe : 0xfde047, alpha);
+      this.fxGraphics.strokeCircle(ne.x, ne.y, r);
+      if (isH) {
+        this.fxGraphics.lineStyle(2.5, 0xf97316, alpha * 0.85);
+        this.fxGraphics.strokeCircle(ne.x, ne.y, r * 0.65);
+      }
+      // Bright initial core flash
+      if (t < 0.25) {
+        this.fxGraphics.fillStyle(0xffffff, (1 - t / 0.25) * 0.9);
+        this.fxGraphics.fillCircle(ne.x, ne.y, ne.maxRadius * 0.35 * (1 - t));
+      }
+      return;
+    }
+
+    // Planet Mushroom Cloud (MN_PLANET / MH_PLANET)
+    const grow = Math.min(1, t * 2.2);
+    const scale = ne.maxRadius / 62;
+    const stemH = 26 * scale * grow;
+    const stemW = 10 * scale * (0.7 + 0.3 * grow);
+    const capR = 26 * scale * grow;
+
+    // Outer blast shock ring
+    this.fxGraphics.lineStyle(isH ? 3.5 : 2.5, isH ? 0x67e8f9 : 0xf97316, alpha * 0.75);
+    this.fxGraphics.strokeCircle(ne.x, ne.y, ne.maxRadius * Math.min(1, t * 1.4));
+
+    // Stem
+    this.fxGraphics.fillStyle(isH ? 0xe0f2fe : 0xf97316, alpha * 0.78);
+    this.fxGraphics.fillRect(ne.x - stemW / 2, ne.y - stemH, stemW, stemH + 4);
+
+    // Base collar ring
+    this.fxGraphics.fillStyle(isH ? 0x38bdf8 : 0xfacc15, alpha * 0.6);
+    this.fxGraphics.fillEllipse(ne.x, ne.y, 34 * scale * grow, 10 * scale * grow);
+
+    // Billowing Mushroom Cap
+    const capY = ne.y - stemH;
+    this.fxGraphics.fillStyle(isH ? 0x0ea5e9 : 0xea580c, alpha * 0.85);
+    this.fxGraphics.fillEllipse(ne.x, capY, capR * 2.1, capR * 1.15);
+    this.fxGraphics.fillStyle(isH ? 0xe0f2fe : 0xfde047, alpha * 0.9);
+    this.fxGraphics.fillEllipse(ne.x, capY - 2 * scale, capR * 1.45, capR * 0.72);
+
+    // Distinct hazard symbol centered in the mushroom cap!
+    if (!isH) {
+      // Radiation trefoil (☢) in dark slate/black
+      const symR = 11 * scale * grow;
+      this.fxGraphics.fillStyle(0x090d16, alpha * 0.95);
+      for (let b = 0; b < 3; b++) {
+        const a0 = -Math.PI / 2 + (b * Math.PI * 2) / 3 - 0.52;
+        const a1 = a0 + 1.04;
+        this.fxGraphics.slice(ne.x, capY - 1, symR, a0, a1, false);
+        this.fxGraphics.fillPath();
+      }
+      this.fxGraphics.fillStyle(0xfde047, alpha);
+      this.fxGraphics.fillCircle(ne.x, capY - 1, 3.3 * scale * grow);
+      this.fxGraphics.fillStyle(0x090d16, alpha);
+      this.fxGraphics.fillCircle(ne.x, capY - 1, 1.8 * scale * grow);
+    } else {
+      // Atom symbol: central glowing nucleus + 3 rotated electron orbits + electrons
+      const orbitRx = 14 * scale * grow;
+      const orbitRy = 5.2 * scale * grow;
+      const cy = capY - 2;
+      this.fxGraphics.lineStyle(1.6, 0x0f172a, alpha * 0.92);
+      for (let o = 0; o < 3; o++) {
+        const rot = (o * Math.PI) / 3;
+        const cosR = Math.cos(rot);
+        const sinR = Math.sin(rot);
+        const pts: Phaser.Math.Vector2[] = [];
+        for (let s = 0; s <= 18; s++) {
+          const a = (s / 18) * Math.PI * 2;
+          const lx = Math.cos(a) * orbitRx;
+          const ly = Math.sin(a) * orbitRy;
+          pts.push(
+            new Phaser.Math.Vector2(
+              ne.x + lx * cosR - ly * sinR,
+              cy + lx * sinR + ly * cosR
+            )
+          );
+        }
+        this.fxGraphics.strokePoints(pts, true);
+        // Electron dot
+        const ea = t * 8 + o * 2.1;
+        const ex = Math.cos(ea) * orbitRx;
+        const ey = Math.sin(ea) * orbitRy;
+        this.fxGraphics.fillStyle(0xfacc15, alpha);
+        this.fxGraphics.fillCircle(
+          ne.x + ex * cosR - ey * sinR,
+          cy + ex * sinR + ey * cosR,
+          2.1 * scale * grow
+        );
+      }
+      // Nucleus
+      this.fxGraphics.fillStyle(0x0f172a, alpha);
+      this.fxGraphics.fillCircle(ne.x, cy, 4.2 * scale * grow);
+      this.fxGraphics.fillStyle(0x38bdf8, alpha);
+      this.fxGraphics.fillCircle(ne.x, cy, 2.5 * scale * grow);
     }
   }
 
