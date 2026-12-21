@@ -87,7 +87,7 @@ Ce document décrit l'ensemble des règles et paramètres de la version actuelle
 
 ### 3.5 Canons
 - Chaque planète dispose dès le début de **`1` canon planétaire intégré**, actif tant qu'elle conserve au moins un vaisseau allié en orbite ou un bouclier actif.
-- Quelle que soit leur position affichée sur la planète, **chaque canon couvre uniformément tout le pourtour à `300 px` de la surface** (`rayon + 300 = 358 px` depuis le centre, mesuré jusqu'au centre du vaisseau cible). Un ennemi à `80 px` de la surface peut donc être engagé par tous les canons prêts, même ceux représentés à l'opposé de la planète ; visuellement, le tir part du point du périmètre faisant face à la cible.
+- Quelle que soit leur position affichée sur la planète, **chaque canon couvre uniformément tout le pourtour à `117 px` de la surface** (`rayon + 117 = 175 px` depuis le centre, mesuré jusqu'au centre du vaisseau cible), ce qui maintient une marge de `10 px` avant la zone orbitale d'une planète adjacente (`295 - 110 - 10 = 175 px`). Un ennemi à `80 px` de la surface peut donc être engagé par tous les canons prêts, même ceux représentés à l'opposé de la planète ; visuellement, le tir part du point du périmètre faisant face à la cible.
 - Attaque : **`36`** — Cadence : **`1.0 s`** — Détection : identique à la visibilité de la faction (ne révèle pas seul un Destroyer Niv. 5 camouflé).
 
 ### 3.6 Limite de bâtiments

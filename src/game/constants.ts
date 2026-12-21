@@ -117,7 +117,7 @@ export const STANDARD_FIRE_COOLDOWN = 0.75;
 
 // Planetary Cannons
 export const CANNON_ATTACK = 36;
-export const CANNON_RANGE = 300; // 300 px from planet surface (radius + 300 = 358 px)
+export const CANNON_RANGE = 117; // 117 px from planet surface (radius + 117 = 175 px; 10 px clear of adjacent orbit)
 export const CANNON_FIRE_COOLDOWN = 1.0;
 
 // Destroyer Level 0 base stats (slower than standard ships)
