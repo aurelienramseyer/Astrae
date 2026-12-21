@@ -1,7 +1,8 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  private sfxEnabled = true;
   private musicEnabled = true;
+  private musicAllowed = false;
   private musicPlaying = false;
   private musicTimer: number | null = null;
   private musicStep = 0;
@@ -11,7 +12,6 @@ class SoundEngine {
   private lastMissileTime = 0;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx =
         window.AudioContext ||
@@ -27,6 +27,11 @@ class SoundEngine {
     return this.ctx;
   }
 
+  private ensureSfxContext(): AudioContext | null {
+    if (!this.sfxEnabled) return null;
+    return this.ensureContext();
+  }
+
   private ensureMusicGain(ctx: AudioContext): GainNode {
     if (!this.musicGain) {
       this.musicGain = ctx.createGain();
@@ -37,24 +42,19 @@ class SoundEngine {
     return this.musicGain;
   }
 
-  public setMuted(muted: boolean) {
-    this.muted = muted;
-    if (muted) {
-      this.stopMusic();
-    } else if (this.musicEnabled) {
-      this.startMusic();
-    }
+  public setSfxEnabled(enabled: boolean) {
+    this.sfxEnabled = enabled;
   }
 
-  public isMuted(): boolean {
-    return this.muted;
+  public isSfxEnabled(): boolean {
+    return this.sfxEnabled;
   }
 
   public setMusicEnabled(enabled: boolean) {
     this.musicEnabled = enabled;
     if (!enabled) {
       this.stopMusic();
-    } else if (!this.muted) {
+    } else if (this.musicAllowed) {
       this.startMusic();
     }
   }
@@ -63,8 +63,17 @@ class SoundEngine {
     return this.musicEnabled;
   }
 
+  public setMusicAllowed(allowed: boolean) {
+    this.musicAllowed = allowed;
+    if (!allowed) {
+      this.stopMusic();
+    } else if (this.musicEnabled) {
+      this.startMusic();
+    }
+  }
+
   public startMusic() {
-    if (this.muted || !this.musicEnabled || this.musicPlaying) return;
+    if (!this.musicAllowed || !this.musicEnabled || this.musicPlaying) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -146,7 +155,7 @@ class SoundEngine {
     ];
 
     const playStep = () => {
-      if (!this.musicPlaying || this.muted || !this.musicEnabled) return;
+      if (!this.musicPlaying || !this.musicAllowed || !this.musicEnabled) return;
       const c = this.ctx;
       if (!c || c.state === 'suspended') return;
       const master = this.ensureMusicGain(c);
@@ -216,7 +225,7 @@ class SoundEngine {
     if (nowMs - this.lastLaserTime < 65) return;
     this.lastLaserTime = nowMs;
 
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
 
     const t = ctx.currentTime;
@@ -240,7 +249,7 @@ class SoundEngine {
     if (!isDestroyer && nowMs - this.lastExplosionTime < 75) return;
     this.lastExplosionTime = nowMs;
 
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
 
     const t = ctx.currentTime;
@@ -261,7 +270,7 @@ class SoundEngine {
   }
 
   public playDeploy() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -278,7 +287,7 @@ class SoundEngine {
   }
 
   public playBuild() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const notes = [440, 587.33];
@@ -297,7 +306,7 @@ class SoundEngine {
   }
 
   public playCapture(byPlayer: boolean) {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const notes = byPlayer ? [392, 493.88, 587.33, 783.99] : [311.13, 277.18, 220];
@@ -316,7 +325,7 @@ class SoundEngine {
   }
 
   public playOrder() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -333,7 +342,7 @@ class SoundEngine {
   }
 
   public playSell() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const notes = [587.33, 698.46];
@@ -352,7 +361,7 @@ class SoundEngine {
   }
 
   public playCrash() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -369,7 +378,7 @@ class SoundEngine {
   }
 
   public playDeathStarShot() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const osc1 = ctx.createOscillator();
@@ -393,7 +402,7 @@ class SoundEngine {
   }
 
   public playDeathStarExplosion() {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const freqs = [160, 95, 520];
@@ -417,7 +426,7 @@ class SoundEngine {
     if (nowMs - this.lastMissileTime < 45) return;
     this.lastMissileTime = nowMs;
 
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -434,7 +443,7 @@ class SoundEngine {
   }
 
   public playNuclearExplosion(isHydrogen: boolean) {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureSfxContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     // Hydrogen bomb is deeper and 2x longer than nuclear missile

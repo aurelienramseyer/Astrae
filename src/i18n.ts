@@ -77,6 +77,12 @@ export interface Translations {
   muteOff: string;
   musicOn: string;
   musicOff: string;
+  settingsTitle: string;
+  languageLabel: string;
+  musicLabel: string;
+  soundLabel: string;
+  onLabel: string;
+  offLabel: string;
   helpTitle: string;
   menuTitle: string;
   // Roster & Selection
@@ -310,6 +316,12 @@ const FR: Translations = {
   muteOff: 'Couper le son',
   musicOn: 'Activer la musique',
   musicOff: 'Couper la musique',
+  settingsTitle: 'Paramètres',
+  languageLabel: 'Langue',
+  musicLabel: 'Musique',
+  soundLabel: 'Sons',
+  onLabel: 'Activé',
+  offLabel: 'Coupé',
   helpTitle: 'Aide et règles',
   menuTitle: 'Menu',
   planetsHeader: (n) => `Planètes (1–${n})`,
@@ -571,6 +583,12 @@ const EN: Translations = {
   muteOff: 'Mute audio',
   musicOn: 'Enable music',
   musicOff: 'Mute music',
+  settingsTitle: 'Settings',
+  languageLabel: 'Language',
+  musicLabel: 'Music',
+  soundLabel: 'Sound effects',
+  onLabel: 'On',
+  offLabel: 'Off',
   helpTitle: 'Help & rules',
   menuTitle: 'Menu',
   planetsHeader: (n) => `Planets (1–${n})`,
@@ -827,6 +845,12 @@ const DE: Translations = {
   muteOff: 'Ton stummschalten',
   musicOn: 'Musik aktivieren',
   musicOff: 'Musik stummschalten',
+  settingsTitle: 'Einstellungen',
+  languageLabel: 'Sprache',
+  musicLabel: 'Musik',
+  soundLabel: 'Töne',
+  onLabel: 'Ein',
+  offLabel: 'Aus',
   helpTitle: 'Hilfe & Regeln',
   menuTitle: 'Menü',
   planetsHeader: (n) => `Planeten (1–${n})`,

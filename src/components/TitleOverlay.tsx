@@ -1,12 +1,17 @@
 import React, { useEffect } from 'react';
 import { DifficultyLevel, GameConfig, Language } from '../game/types';
-import { getTranslations, LANGUAGE_LABELS } from '../i18n';
+import { getTranslations } from '../i18n';
+import { SettingsMenu } from './SettingsMenu';
 
 interface TitleOverlayProps {
   config: GameConfig;
   isMobile: boolean;
   language: Language;
+  musicEnabled: boolean;
+  sfxEnabled: boolean;
   onChangeLanguage: (lang: Language) => void;
+  onToggleMusic: () => void;
+  onToggleSfx: () => void;
   onChangeConfig: (next: GameConfig) => void;
   onStart: () => void;
 }
@@ -15,7 +20,11 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   config,
   isMobile,
   language,
+  musicEnabled,
+  sfxEnabled,
   onChangeLanguage,
+  onToggleMusic,
+  onToggleSfx,
   onChangeConfig,
   onStart,
 }) => {
@@ -24,6 +33,8 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button, [role="dialog"]')) return;
         e.preventDefault();
         onStart();
       }
@@ -39,27 +50,19 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
     { id: 'tactique', label: tr.difficultyLabels.tactique },
     { id: 'acharnee', label: tr.difficultyLabels.acharnee },
   ];
-  const languages: Language[] = ['fr', 'de', 'en'];
-
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto bg-gradient-to-r from-[#050814]/95 via-[#050814]/84 to-[#050814]/35 p-4 sm:p-8 md:p-12">
-      {/* Top Language Selector */}
+      {/* Top Settings Gear */}
       <div className="flex justify-end w-full">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0F172A]/95 border border-slate-700/60">
-          {languages.map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              onClick={() => onChangeLanguage(lang)}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                language === lang
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {LANGUAGE_LABELS[lang]}
-            </button>
-          ))}
+        <div className="inline-flex items-center p-1 rounded-lg bg-[#0F172A]/95 border border-slate-700/60">
+          <SettingsMenu
+            language={language}
+            musicEnabled={musicEnabled}
+            sfxEnabled={sfxEnabled}
+            onChangeLanguage={onChangeLanguage}
+            onToggleMusic={onToggleMusic}
+            onToggleSfx={onToggleSfx}
+          />
         </div>
       </div>
 

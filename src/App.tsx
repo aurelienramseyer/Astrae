@@ -4,30 +4,26 @@ import {
   Hand,
   HelpCircle,
   Maximize2,
-  Music,
   Pause,
   Play,
   RotateCcw,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { audioFX } from './game/AudioFX';
 import { DEFAULT_ASTEROID_COUNT } from './game/constants';
 import { GameController } from './game/GameController';
 import { GameConfig, HudSnapshot, Language } from './game/types';
-import { getStoredLanguage, getTranslations, LANGUAGE_LABELS } from './i18n';
+import { getStoredLanguage, getTranslations } from './i18n';
 import { useDevicePlatform } from './hooks/useDevicePlatform';
 import { TitleOverlay } from './components/TitleOverlay';
 import { PlanetInspector } from './components/PlanetInspector';
 import { HelpModal } from './components/HelpModal';
+import { SettingsMenu } from './components/SettingsMenu';
 
 function formatDuration(totalSec: number): string {
   const mins = Math.floor(totalSec / 60);
   const secs = Math.floor(totalSec % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
-
-const LANGUAGES: Language[] = ['fr', 'de', 'en'];
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +37,7 @@ export default function App() {
   });
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [language, setLanguage] = useState<Language>(() => getStoredLanguage());
-  const [muted, setMuted] = useState(false);
+  const [sfxEnabled, setSfxEnabled] = useState(() => audioFX.isSfxEnabled());
   const [musicEnabled, setMusicEnabled] = useState(() =>
     audioFX.isMusicEnabled()
   );
@@ -73,20 +69,14 @@ export default function App() {
     controllerRef.current?.setLanguage(lang);
   }, []);
 
-  const handleCycleLanguage = useCallback(() => {
-    const idx = LANGUAGES.indexOf(activeLanguage);
-    const next = LANGUAGES[(idx + 1) % LANGUAGES.length];
-    handleChangeLanguage(next);
-  }, [activeLanguage, handleChangeLanguage]);
-
   const handleStart = useCallback(() => {
     controllerRef.current?.startNewGame(config);
   }, [config]);
 
-  const handleToggleMute = useCallback(() => {
-    setMuted((prev) => {
+  const handleToggleSfx = useCallback(() => {
+    setSfxEnabled((prev) => {
       const next = !prev;
-      audioFX.setMuted(next);
+      audioFX.setSfxEnabled(next);
       return next;
     });
   }, []);
@@ -131,7 +121,11 @@ export default function App() {
           config={config}
           isMobile={isMobile}
           language={activeLanguage}
+          musicEnabled={musicEnabled}
+          sfxEnabled={sfxEnabled}
           onChangeLanguage={handleChangeLanguage}
+          onToggleMusic={handleToggleMusic}
+          onToggleSfx={handleToggleSfx}
           onChangeConfig={handleChangeConfig}
           onStart={handleStart}
         />
@@ -212,40 +206,15 @@ export default function App() {
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleMusic}
-                    className="p-1 rounded-md text-slate-300 cursor-pointer"
-                    aria-label={musicEnabled ? tr.musicOff : tr.musicOn}
-                  >
-                    <Music
-                      className={`w-3.5 h-3.5 ${
-                        musicEnabled && !muted
-                          ? 'text-sky-400'
-                          : 'text-slate-500'
-                      }`}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleMute}
-                    className="p-1 rounded-md text-slate-300 cursor-pointer"
-                    aria-label={muted ? tr.muteOn : tr.muteOff}
-                  >
-                    {muted ? (
-                      <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-                    ) : (
-                      <Volume2 className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCycleLanguage}
-                    className="px-1.5 py-1 rounded-md text-[10px] font-semibold text-slate-200 bg-slate-800/80 cursor-pointer"
-                    aria-label="Language"
-                  >
-                    {LANGUAGE_LABELS[activeLanguage]}
-                  </button>
+                  <SettingsMenu
+                    language={activeLanguage}
+                    musicEnabled={musicEnabled}
+                    sfxEnabled={sfxEnabled}
+                    compact
+                    onChangeLanguage={handleChangeLanguage}
+                    onToggleMusic={handleToggleMusic}
+                    onToggleSfx={handleToggleSfx}
+                  />
                   <button
                     type="button"
                     onClick={() => setShowHelp(true)}
@@ -452,52 +421,14 @@ export default function App() {
                   <Maximize2 className="w-4 h-4" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleToggleMusic}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title={musicEnabled ? tr.musicOff : tr.musicOn}
-                  aria-label={musicEnabled ? tr.musicOff : tr.musicOn}
-                >
-                  <Music
-                    className={`w-4 h-4 ${
-                      musicEnabled && !muted
-                        ? 'text-sky-400'
-                        : 'text-slate-500'
-                    }`}
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title={muted ? tr.muteOn : tr.muteOff}
-                  aria-label={muted ? tr.muteOn : tr.muteOff}
-                >
-                  {muted ? (
-                    <VolumeX className="w-4 h-4 text-rose-400" />
-                  ) : (
-                    <Volume2 className="w-4 h-4" />
-                  )}
-                </button>
-
-                <div className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-lg bg-slate-900/90 border border-slate-700/60">
-                  {LANGUAGES.map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => handleChangeLanguage(lang)}
-                      className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
-                        activeLanguage === lang
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {LANGUAGE_LABELS[lang]}
-                    </button>
-                  ))}
-                </div>
+                <SettingsMenu
+                  language={activeLanguage}
+                  musicEnabled={musicEnabled}
+                  sfxEnabled={sfxEnabled}
+                  onChangeLanguage={handleChangeLanguage}
+                  onToggleMusic={handleToggleMusic}
+                  onToggleSfx={handleToggleSfx}
+                />
 
                 <button
                   type="button"

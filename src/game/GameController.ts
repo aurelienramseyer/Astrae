@@ -28,6 +28,7 @@ export class GameController {
       difficulty: 'tactique',
       asteroidCount: DEFAULT_ASTEROID_COUNT,
     });
+    audioFX.setMusicAllowed(false);
     this.scene = new SpaceWarScene(this.sim, onHudUpdate);
 
     this.game = new Phaser.Game({
@@ -49,7 +50,7 @@ export class GameController {
   }
 
   public startNewGame(config: GameConfig) {
-    audioFX.startMusic();
+    audioFX.setMusicAllowed(true);
     this.sim.resetWorld(config, 'PLAYING');
     this.scene.resetCameraToOverview();
     this.emitHud();
@@ -62,6 +63,7 @@ export class GameController {
   }
 
   public returnToTitle(config?: GameConfig) {
+    audioFX.setMusicAllowed(false);
     this.sim.resetWorld(config ?? this.sim.config, 'TITLE_MENU');
     this.scene.resetCameraToOverview();
     this.emitHud();
