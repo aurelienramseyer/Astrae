@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, LogOut, Trophy, User } from 'lucide-react';
 import { DifficultyLevel, GameConfig, Language } from '../game/types';
 import { getTutorialStrings } from '../game/tutorial';
 import { getTranslations } from '../i18n';
@@ -13,12 +13,16 @@ interface TitleOverlayProps {
   sfxEnabled: boolean;
   tutorialHasProgress: boolean;
   tutorialDone: boolean;
+  username: string | null;
+  shortcutsDisabled?: boolean;
   onChangeLanguage: (lang: Language) => void;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
   onChangeConfig: (next: GameConfig) => void;
   onStart: () => void;
   onStartTutorial: () => void;
+  onOpenHighscores: () => void;
+  onLogout: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
@@ -29,28 +33,33 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   sfxEnabled,
   tutorialHasProgress,
   tutorialDone,
+  username,
+  shortcutsDisabled = false,
   onChangeLanguage,
   onToggleMusic,
   onToggleSfx,
   onChangeConfig,
   onStart,
   onStartTutorial,
+  onOpenHighscores,
+  onLogout,
 }) => {
   const tr = getTranslations(language);
   const tut = getTutorialStrings(language);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (shortcutsDisabled) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const target = e.target as HTMLElement | null;
-        if (target?.closest('button, [role="dialog"]')) return;
+        if (target?.closest('button, input, [role="dialog"]')) return;
         e.preventDefault();
         onStart();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onStart]);
+  }, [onStart, shortcutsDisabled]);
 
   const planetCounts: (4 | 5 | 6)[] = [4, 5, 6];
   const asteroidPresets: number[] = [0, 15, 30, 50];
@@ -61,8 +70,56 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   ];
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto bg-gradient-to-r from-[#050814]/95 via-[#050814]/84 to-[#050814]/35 p-4 sm:p-8 md:p-12">
-      {/* Top Settings Gear */}
-      <div className="flex justify-end w-full">
+      {/* Top Account, Highscores & Settings Bar */}
+      <div className="flex flex-wrap items-center justify-end gap-2 w-full">
+        {username && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0F172A]/95 border border-slate-700/60 text-xs text-slate-200">
+            <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="font-semibold truncate max-w-[140px]">
+              {username}
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenHighscores}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0F172A]/95 hover:bg-slate-800 border border-amber-400/45 text-amber-300 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <Trophy className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {language === 'en'
+              ? 'Highscores'
+              : language === 'de'
+              ? 'Bestenliste'
+              : 'Highscores'}
+          </span>
+        </button>
+
+        {username && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A]/95 hover:bg-slate-800 border border-slate-700/60 text-slate-300 hover:text-white text-xs transition-colors cursor-pointer"
+            title={
+              language === 'en'
+                ? 'Sign out'
+                : language === 'de'
+                ? 'Abmelden'
+                : 'Déconnexion'
+            }
+            aria-label={
+              language === 'en'
+                ? 'Sign out'
+                : language === 'de'
+                ? 'Abmelden'
+                : 'Déconnexion'
+            }
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        )}
+
         <div className="inline-flex items-center p-1 rounded-lg bg-[#0F172A]/95 border border-slate-700/60">
           <SettingsMenu
             language={language}

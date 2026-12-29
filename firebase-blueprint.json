@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public player profile keyed by Firebase Auth UID (no PII stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Player display username.",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "description": "Lowercase normalized unique username key.",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "username", "usernameLower", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Atomic uniqueness lock mapping lowercase username to owning UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID that claimed this username.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Canonical cased display username.",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when username was reserved."
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "Highscore": {
+      "title": "Highscore",
+      "description": "Immutable victory record ranked primarily by durationSeconds ascending.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the winning player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username of the winning player (must match UserProfile).",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Elapsed seconds required to win (primary sort key, ascending)."
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "AI difficulty level used for the match.",
+          "enum": ["normale", "tactique", "acharnee"]
+        },
+        "startingPlanet": {
+          "type": "string",
+          "description": "Name of the player's starting planet.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "planetCount": {
+          "type": "integer",
+          "description": "Total number of planets configured at game start.",
+          "enum": [4, 5, 6]
+        },
+        "asteroidCount": {
+          "type": "integer",
+          "description": "Initial number of asteroids configured at game start."
+        },
+        "planetsCaptured": {
+          "type": "integer",
+          "description": "Number of planets captured during the match."
+        },
+        "shipsDestroyed": {
+          "type": "integer",
+          "description": "Number of enemy ships destroyed during the match."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the victory score was recorded."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "durationSeconds",
+        "difficulty",
+        "startingPlanet",
+        "planetCount",
+        "asteroidCount",
+        "planetsCaptured",
+        "shipsDestroyed",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player account profile (owner read/create/rename, no PII)."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique lowercase username reservation documents preventing duplicate accounts."
+    },
+    "/highscores/{scoreId}": {
+      "schema": { "$ref": "#/entities/Highscore" },
+      "description": "Immutable shared leaderboard of victories sorted primarily by durationSeconds ascending."
+    }
+  }
+}

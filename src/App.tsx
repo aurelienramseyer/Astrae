@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   BoxSelect,
   Hand,
@@ -7,7 +8,9 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Trophy,
 } from 'lucide-react';
+import { auth } from './firebase';
 import { audioFX } from './game/AudioFX';
 import { DEFAULT_ASTEROID_COUNT } from './game/constants';
 import { GameController } from './game/GameController';
@@ -19,6 +22,14 @@ import { PlanetInspector } from './components/PlanetInspector';
 import { HelpModal } from './components/HelpModal';
 import { SettingsMenu } from './components/SettingsMenu';
 import { TutorialOverlay } from './components/TutorialOverlay';
+import { AuthModal } from './components/AuthModal';
+import { HighscoresModal } from './components/HighscoresModal';
+import {
+  fetchUserProfile,
+  logoutUser,
+  submitHighscore,
+  UserProfile,
+} from './services/authScores';
 import {
   loadTutorialProgress,
   markTutorialDone,
@@ -50,6 +61,13 @@ export default function App() {
     audioFX.isMusicEnabled()
   );
   const [showHelp, setShowHelp] = useState(false);
+  const [showHighscores, setShowHighscores] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [scoreSaveStatus, setScoreSaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const scoreSubmittedRef = useRef(false);
   const [tutorialProgress, setTutorialProgress] = useState(() =>
     loadTutorialProgress()
   );
@@ -74,6 +92,70 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUserProfile(null);
+        setAuthReady(true);
+        return;
+      }
+      try {
+        const profile = await fetchUserProfile(fbUser.uid);
+        if (profile) {
+          setUserProfile(profile);
+        } else {
+          const fallbackName = (fbUser.email ?? 'player').split('@')[0];
+          setUserProfile({
+            uid: fbUser.uid,
+            username: fallbackName,
+            usernameLower: fallbackName.toLowerCase(),
+          });
+        }
+      } catch {
+        const fallbackName = (fbUser.email ?? 'player').split('@')[0];
+        setUserProfile({
+          uid: fbUser.uid,
+          username: fallbackName,
+          usernameLower: fallbackName.toLowerCase(),
+        });
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Automatically record victory once per match
+  useEffect(() => {
+    if (!hud) return;
+    if (hud.mode !== 'VICTORY') {
+      if (hud.mode === 'PLAYING' || hud.mode === 'TITLE_MENU') {
+        scoreSubmittedRef.current = false;
+        setScoreSaveStatus('idle');
+      }
+      return;
+    }
+    if (!userProfile || scoreSubmittedRef.current) return;
+    scoreSubmittedRef.current = true;
+    setScoreSaveStatus('saving');
+    submitHighscore({
+      username: userProfile.username,
+      durationSeconds: hud.stats.elapsedSeconds,
+      difficulty: hud.stats.difficulty,
+      startingPlanet: hud.stats.startingPlanetName,
+      planetCount: hud.stats.planetCount,
+      asteroidCount: hud.stats.asteroidCount,
+      planetsCaptured: hud.stats.planetsCaptured,
+      shipsDestroyed: hud.stats.shipsDestroyed,
+    })
+      .then((id) => {
+        setScoreSaveStatus(id ? 'saved' : 'error');
+      })
+      .catch(() => {
+        setScoreSaveStatus('error');
+      });
+  }, [hud, userProfile]);
+
   const handleChangeConfig = useCallback((next: GameConfig) => {
     setConfig(next);
     controllerRef.current?.returnToTitle(next);
@@ -85,6 +167,9 @@ export default function App() {
   }, []);
 
   const handleStart = useCallback(() => {
+    if (!userProfile) return;
+    scoreSubmittedRef.current = false;
+    setScoreSaveStatus('idle');
     const prog = loadTutorialProgress();
     setTutorialProgress(prog);
     if (!prog.done) {
@@ -95,6 +180,14 @@ export default function App() {
       setTutorialActive(false);
       controllerRef.current?.startNewGame(config, false);
     }
+  }, [config, userProfile]);
+
+  const handleLogout = useCallback(async () => {
+    await logoutUser();
+    setUserProfile(null);
+    setShowHighscores(false);
+    setTutorialActive(false);
+    controllerRef.current?.returnToTitle(config);
   }, [config]);
 
   const handleStartTutorial = useCallback(() => {
@@ -219,12 +312,16 @@ export default function App() {
             !tutorialProgress.done && tutorialProgress.step > 0
           }
           tutorialDone={tutorialProgress.done}
+          username={userProfile?.username ?? null}
+          shortcutsDisabled={!authReady || !userProfile || showHighscores}
           onChangeLanguage={handleChangeLanguage}
           onToggleMusic={handleToggleMusic}
           onToggleSfx={handleToggleSfx}
           onChangeConfig={handleChangeConfig}
           onStart={handleStart}
           onStartTutorial={handleStartTutorial}
+          onOpenHighscores={() => setShowHighscores(true)}
+          onLogout={handleLogout}
         />
       )}
 
@@ -890,9 +987,35 @@ export default function App() {
                   {tr.bountiesEarned(hud.stats.coinsEarned)}
                 </div>
               </div>
+              {hud.mode === 'VICTORY' && (
+                <div className="col-span-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-300">
+                  <span>
+                    {hud.stats.startingPlanetName} · {hud.stats.planetCount}P ·{' '}
+                    {tr.difficultyLabels[hud.stats.difficulty]}
+                  </span>
+                  {scoreSaveStatus === 'saved' && (
+                    <span className="text-emerald-400 font-semibold">
+                      {activeLanguage === 'en'
+                        ? 'Score saved!'
+                        : activeLanguage === 'de'
+                        ? 'Score gespeichert!'
+                        : 'Score enregistré !'}
+                    </span>
+                  )}
+                  {scoreSaveStatus === 'saving' && (
+                    <span className="text-sky-300">
+                      {activeLanguage === 'en'
+                        ? 'Saving...'
+                        : activeLanguage === 'de'
+                        ? 'Speichere...'
+                        : 'Enregistrement...'}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleStart}
@@ -902,7 +1025,17 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => controllerRef.current?.returnToTitle(config)}
+                onClick={() => setShowHighscores(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-semibold text-sm cursor-pointer whitespace-nowrap"
+              >
+                <Trophy className="w-4 h-4 shrink-0" />
+                <span>
+                  {activeLanguage === 'de' ? 'Bestenliste' : 'Highscores'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReturnToTitle}
                 className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm cursor-pointer whitespace-nowrap"
               >
                 {tr.menuTitle}
@@ -910,6 +1043,23 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Auth Gate (required to access the game & highscores) */}
+      {authReady && !userProfile && (
+        <AuthModal
+          language={activeLanguage}
+          onSuccess={(profile) => setUserProfile(profile)}
+        />
+      )}
+
+      {/* Highscores Modal */}
+      {showHighscores && (
+        <HighscoresModal
+          language={activeLanguage}
+          currentUid={userProfile?.uid ?? null}
+          onClose={() => setShowHighscores(false)}
+        />
       )}
 
       {/* Help Modal */}

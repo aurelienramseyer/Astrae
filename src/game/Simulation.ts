@@ -147,6 +147,10 @@ export class SpaceWarSimulation {
     shipsDestroyed: 0,
     destroyersBuilt: 0,
     coinsEarned: 0,
+    startingPlanetName: '',
+    difficulty: 'tactique',
+    planetCount: 5,
+    asteroidCount: DEFAULT_ASTEROID_COUNT,
   };
 
   public toastMessage: string | null = null;
@@ -196,6 +200,10 @@ export class SpaceWarSimulation {
       shipsDestroyed: 0,
       destroyersBuilt: 0,
       coinsEarned: 0,
+      startingPlanetName: '',
+      difficulty: config.difficulty,
+      planetCount: config.planetCount,
+      asteroidCount: config.asteroidCount,
     };
 
     const activeFactions: FactionId[] = (
@@ -287,10 +295,13 @@ export class SpaceWarSimulation {
       this.planets.push(planet);
     }
 
+    const playerStart = this.planets.find((p) => p.ownerId === 'PLAYER');
     this.selectedPlanetId =
-      this.planets.find((p) => p.ownerId === 'PLAYER')?.id ??
+      playerStart?.id ??
       this.planets[0]?.id ??
       null;
+    this.stats.startingPlanetName =
+      playerStart?.name ?? this.planets[0]?.name ?? PLANET_NAMES[0];
 
     // Generate asteroids in safe orbital rings that NEVER collide with planets
     this.spawnInitialAsteroids(Math.max(0, Math.round(config.asteroidCount)));

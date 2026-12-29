@@ -352,6 +352,10 @@ export interface GameStats {
   shipsDestroyed: number;
   destroyersBuilt: number;
   coinsEarned: number;
+  startingPlanetName: string;
+  difficulty: DifficultyLevel;
+  planetCount: 4 | 5 | 6;
+  asteroidCount: number;
 }
 
 export interface HudSnapshot {
