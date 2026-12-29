@@ -49,10 +49,14 @@ export class GameController {
     });
   }
 
-  public startNewGame(config: GameConfig) {
+  public startNewGame(config: GameConfig, startPaused = false) {
     audioFX.setMusicAllowed(true);
-    this.sim.resetWorld(config, 'PLAYING');
-    this.scene.resetCameraToOverview();
+    this.sim.resetWorld(config, startPaused ? 'PAUSED' : 'PLAYING');
+    if (startPaused && this.sim.selectedPlanetId) {
+      this.scene.focusPlanet(this.sim.selectedPlanetId);
+    } else {
+      this.scene.resetCameraToOverview();
+    }
     this.emitHud();
   }
 
@@ -78,6 +82,16 @@ export class GameController {
     this.emitHud();
   }
 
+  public setPaused(paused: boolean) {
+    if (paused && this.sim.mode === 'PLAYING') {
+      this.sim.mode = 'PAUSED';
+      this.emitHud();
+    } else if (!paused && this.sim.mode === 'PAUSED') {
+      this.sim.mode = 'PLAYING';
+      this.emitHud();
+    }
+  }
+
   public toggleSpeed() {
     this.sim.speedMultiplier = this.sim.speedMultiplier === 1 ? 2 : 1;
     this.emitHud();
@@ -100,8 +114,9 @@ export class GameController {
   }
 
   public buyBuilding(planetId: string, type: BuildingType) {
-    this.sim.buyBuilding(planetId, type);
+    const res = this.sim.buyBuilding(planetId, type);
     this.emitHud();
+    return res;
   }
 
   public sellBuilding(planetId: string, type: BuildingType) {

@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
+import { GraduationCap } from 'lucide-react';
 import { DifficultyLevel, GameConfig, Language } from '../game/types';
+import { getTutorialStrings } from '../game/tutorial';
 import { getTranslations } from '../i18n';
 import { SettingsMenu } from './SettingsMenu';
 
@@ -9,11 +11,14 @@ interface TitleOverlayProps {
   language: Language;
   musicEnabled: boolean;
   sfxEnabled: boolean;
+  tutorialHasProgress: boolean;
+  tutorialDone: boolean;
   onChangeLanguage: (lang: Language) => void;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
   onChangeConfig: (next: GameConfig) => void;
   onStart: () => void;
+  onStartTutorial: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
@@ -22,13 +27,17 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   language,
   musicEnabled,
   sfxEnabled,
+  tutorialHasProgress,
+  tutorialDone,
   onChangeLanguage,
   onToggleMusic,
   onToggleSfx,
   onChangeConfig,
   onStart,
+  onStartTutorial,
 }) => {
   const tr = getTranslations(language);
+  const tut = getTutorialStrings(language);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -212,13 +221,27 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onStart}
             className="px-6 sm:px-7 py-2.5 sm:py-3 rounded-lg bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-semibold text-sm tracking-tight transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             {tr.startGame}
+          </button>
+          <button
+            type="button"
+            onClick={onStartTutorial}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 border border-amber-400/50 text-amber-300 font-medium text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <GraduationCap className="w-4 h-4 shrink-0" />
+            <span>
+              {tutorialHasProgress
+                ? tut.btnResume
+                : tutorialDone
+                ? tut.btnRestart
+                : tut.btnStart}
+            </span>
           </button>
           {!isMobile && (
             <span className="text-xs text-slate-400">

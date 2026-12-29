@@ -202,6 +202,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             )}
             <button
               type="button"
+              data-tutorial="mobile-manage"
               onClick={() => setMobileExpanded(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-[11px] font-medium whitespace-nowrap cursor-pointer"
             >
@@ -306,7 +307,10 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
         ) : (
           <div className="space-y-2 pt-1 border-t border-slate-800">
             {/* Compact N Ratio */}
-            <div className="flex items-center gap-2 text-[11px]">
+            <div
+              data-tutorial="n-ratio"
+              className="flex items-center gap-2 text-[11px]"
+            >
               <span className="text-slate-300 whitespace-nowrap">
                 1/{planet.nRatio}
               </span>
@@ -345,6 +349,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                data-tutorial="buy-factory"
                 onClick={() => onBuyFactory(planet.id)}
                 disabled={!canAffordFactory}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
@@ -357,6 +362,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-hangar"
                 onClick={() => onBuyHangar(planet.id)}
                 disabled={!canAffordHangar}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
@@ -393,6 +399,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-cannon"
                 onClick={() => onBuyCannon(planet.id)}
                 disabled={!canAffordCannon}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-slate-700/70 text-[11px] cursor-pointer disabled:cursor-not-allowed"
@@ -417,6 +424,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-missile-factory"
                 onClick={() => onBuyMissileFactory(planet.id)}
                 disabled={!canAffordMissileFactory}
                 className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/90 disabled:opacity-45 border border-orange-500/35 text-[11px] cursor-pointer disabled:cursor-not-allowed"
@@ -639,7 +647,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
       ) : (
         <div className="pt-3 space-y-3.5">
           {/* N Ratio Control */}
-          <div>
+          <div data-tutorial="n-ratio">
             <div className="flex items-center justify-between text-xs mb-1.5">
               <span className="text-slate-300 font-medium">
                 {tr.sendToOrbitLabel}
@@ -686,6 +694,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                data-tutorial="buy-factory"
                 onClick={() => onBuyFactory(planet.id)}
                 disabled={!canAffordFactory}
                 title={
@@ -707,6 +716,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-hangar"
                 onClick={() => onBuyHangar(planet.id)}
                 disabled={!canAffordHangar}
                 title={
@@ -752,6 +762,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-cannon"
                 onClick={() => onBuyCannon(planet.id)}
                 disabled={!canAffordCannon}
                 title={
@@ -783,6 +794,7 @@ export const PlanetInspector: React.FC<PlanetInspectorProps> = ({
 
               <button
                 type="button"
+                data-tutorial="buy-missile-factory"
                 onClick={() => onBuyMissileFactory(planet.id)}
                 disabled={!canAffordMissileFactory}
                 title={

@@ -18,6 +18,14 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { PlanetInspector } from './components/PlanetInspector';
 import { HelpModal } from './components/HelpModal';
 import { SettingsMenu } from './components/SettingsMenu';
+import { TutorialOverlay } from './components/TutorialOverlay';
+import {
+  loadTutorialProgress,
+  markTutorialDone,
+  resetTutorialProgress,
+  saveTutorialStep,
+  TUTORIAL_STEPS,
+} from './game/tutorial';
 
 function formatDuration(totalSec: number): string {
   const mins = Math.floor(totalSec / 60);
@@ -42,6 +50,13 @@ export default function App() {
     audioFX.isMusicEnabled()
   );
   const [showHelp, setShowHelp] = useState(false);
+  const [tutorialProgress, setTutorialProgress] = useState(() =>
+    loadTutorialProgress()
+  );
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(() =>
+    loadTutorialProgress().step
+  );
 
   const activeLanguage = hud?.language ?? language;
   const tr = getTranslations(activeLanguage);
@@ -70,8 +85,85 @@ export default function App() {
   }, []);
 
   const handleStart = useCallback(() => {
-    controllerRef.current?.startNewGame(config);
+    const prog = loadTutorialProgress();
+    setTutorialProgress(prog);
+    if (!prog.done) {
+      setTutorialStep(prog.step);
+      setTutorialActive(true);
+      controllerRef.current?.startNewGame(config, true);
+    } else {
+      setTutorialActive(false);
+      controllerRef.current?.startNewGame(config, false);
+    }
   }, [config]);
+
+  const handleStartTutorial = useCallback(() => {
+    const prog = loadTutorialProgress();
+    if (!prog.done && prog.step > 0) {
+      // Resume saved tutorial step
+      setTutorialProgress(prog);
+      setTutorialStep(prog.step);
+    } else {
+      // Start or restart from step 0
+      resetTutorialProgress();
+      const fresh = { done: false, step: 0 };
+      setTutorialProgress(fresh);
+      setTutorialStep(0);
+    }
+    setTutorialActive(true);
+    controllerRef.current?.startNewGame(config, true);
+  }, [config]);
+
+  const handleAdvanceTutorial = useCallback(
+    (nextStep?: number) => {
+      const target =
+        typeof nextStep === 'number' ? nextStep : tutorialStep + 1;
+      if (target >= TUTORIAL_STEPS.length) {
+        markTutorialDone();
+        setTutorialProgress({ done: true, step: 0 });
+        setTutorialActive(false);
+        setTutorialStep(0);
+        controllerRef.current?.setPaused(false);
+        return;
+      }
+      const clamped = Math.max(0, target);
+      saveTutorialStep(clamped);
+      setTutorialProgress({ done: false, step: clamped });
+      setTutorialStep(clamped);
+    },
+    [tutorialStep]
+  );
+
+  const handleSkipOrFinishTutorial = useCallback(() => {
+    markTutorialDone();
+    setTutorialProgress({ done: true, step: 0 });
+    setTutorialActive(false);
+    setTutorialStep(0);
+    controllerRef.current?.setPaused(false);
+  }, []);
+
+  const handleReturnToTitle = useCallback(() => {
+    if (tutorialActive) {
+      saveTutorialStep(tutorialStep);
+      setTutorialProgress({ done: false, step: tutorialStep });
+      setTutorialActive(false);
+    }
+    controllerRef.current?.returnToTitle(config);
+  }, [config, tutorialActive, tutorialStep]);
+
+  const handleTogglePause = useCallback(() => {
+    if (tutorialActive) {
+      const stepId = TUTORIAL_STEPS[tutorialStep]?.id;
+      if (stepId === 'startPlay') {
+        handleSkipOrFinishTutorial();
+        return;
+      }
+      // Keep tutorial paused if toggled mid-tutorial, or allow resuming
+      controllerRef.current?.togglePause();
+      return;
+    }
+    controllerRef.current?.togglePause();
+  }, [tutorialActive, tutorialStep, handleSkipOrFinishTutorial]);
 
   const handleToggleSfx = useCallback(() => {
     setSfxEnabled((prev) => {
@@ -123,11 +215,16 @@ export default function App() {
           language={activeLanguage}
           musicEnabled={musicEnabled}
           sfxEnabled={sfxEnabled}
+          tutorialHasProgress={
+            !tutorialProgress.done && tutorialProgress.step > 0
+          }
+          tutorialDone={tutorialProgress.done}
           onChangeLanguage={handleChangeLanguage}
           onToggleMusic={handleToggleMusic}
           onToggleSfx={handleToggleSfx}
           onChangeConfig={handleChangeConfig}
           onStart={handleStart}
+          onStartTutorial={handleStartTutorial}
         />
       )}
 
@@ -143,7 +240,10 @@ export default function App() {
             <div className="flex flex-col gap-1.5 w-full max-w-full">
               {/* Mobile Top Row 1: Compact Stats + System Actions */}
               <div className="flex items-center justify-between gap-1 w-full">
-                <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0B1120]/95 border border-slate-700/60 text-[11px] min-w-0">
+                <div
+                  data-tutorial="top-treasury"
+                  className="pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0B1120]/95 border border-slate-700/60 text-[11px] min-w-0"
+                >
                   <div className="flex items-baseline gap-0.5 whitespace-nowrap">
                     <span className="font-mono-tabular font-bold text-amber-300">
                       {hud.playerCoins}
@@ -188,7 +288,8 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => controllerRef.current?.togglePause()}
+                    data-tutorial="pause-btn"
+                    onClick={handleTogglePause}
                     className="p-1 rounded-md text-slate-200 cursor-pointer"
                     aria-label={hud.mode === 'PAUSED' ? tr.resume : tr.pause}
                   >
@@ -225,7 +326,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => controllerRef.current?.returnToTitle(config)}
+                    onClick={handleReturnToTitle}
                     className="p-1 rounded-md text-slate-300 cursor-pointer"
                     aria-label={tr.menuTitle}
                   >
@@ -236,7 +337,10 @@ export default function App() {
 
               {/* Mobile Top Row 2: Touch Tool Mode Toggle */}
               <div className="flex items-center justify-between gap-2 w-full">
-                <div className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-lg bg-[#0B1120]/95 border border-slate-700/60">
+                <div
+                  data-tutorial="drag-tools"
+                  className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-lg bg-[#0B1120]/95 border border-slate-700/60"
+                >
                   <button
                     type="button"
                     onClick={() =>
@@ -284,7 +388,10 @@ export default function App() {
             /* Desktop Top Bar (3-zone layout) */
             <div className="flex items-start justify-between gap-4">
               {/* Top-Left Empire Treasury & Status */}
-              <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 rounded-xl bg-[#0B1120]/95 border border-slate-700/60 text-xs">
+              <div
+                data-tutorial="top-treasury"
+                className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 rounded-xl bg-[#0B1120]/95 border border-slate-700/60 text-xs"
+              >
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-slate-400">{tr.treasury}</span>
                   <span className="font-mono-tabular text-sm font-bold text-amber-300">
@@ -349,7 +456,10 @@ export default function App() {
               </div>
 
               {/* Top-Center Drag Tool Mode Toggle */}
-              <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl bg-[#0B1120]/95 border border-slate-700/60">
+              <div
+                data-tutorial="drag-tools"
+                className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl bg-[#0B1120]/95 border border-slate-700/60"
+              >
                 <button
                   type="button"
                   onClick={() =>
@@ -395,7 +505,8 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => controllerRef.current?.togglePause()}
+                  data-tutorial="pause-btn"
+                  onClick={handleTogglePause}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {hud.mode === 'PAUSED' ? (
@@ -599,19 +710,51 @@ export default function App() {
                 language={activeLanguage}
                 onPrevPlanet={() => cyclePlanet(-1)}
                 onNextPlanet={() => cyclePlanet(1)}
-                onSetN={(id, n) => controllerRef.current?.setNRatio(id, n)}
-                onBuyFactory={(id) =>
-                  controllerRef.current?.buyBuilding(id, 'FACTORY')
-                }
-                onBuyHangar={(id) =>
-                  controllerRef.current?.buyBuilding(id, 'HANGAR')
-                }
+                onSetN={(id, n) => {
+                  controllerRef.current?.setNRatio(id, n);
+                  if (
+                    tutorialActive &&
+                    TUTORIAL_STEPS[tutorialStep]?.id === 'nRatio'
+                  ) {
+                    handleAdvanceTutorial();
+                  }
+                }}
+                onBuyFactory={(id) => {
+                  const res = controllerRef.current?.buyBuilding(id, 'FACTORY');
+                  if (
+                    res?.ok &&
+                    tutorialActive &&
+                    TUTORIAL_STEPS[tutorialStep]?.id === 'factory'
+                  ) {
+                    handleAdvanceTutorial();
+                  }
+                }}
+                onBuyHangar={(id) => {
+                  const res = controllerRef.current?.buyBuilding(id, 'HANGAR');
+                  if (
+                    res?.ok &&
+                    tutorialActive &&
+                    TUTORIAL_STEPS[tutorialStep]?.id === 'hangar'
+                  ) {
+                    handleAdvanceTutorial();
+                  }
+                }}
                 onBuyCannon={(id) =>
                   controllerRef.current?.buyBuilding(id, 'CANNON')
                 }
-                onBuyMissileFactory={(id) =>
-                  controllerRef.current?.buyBuilding(id, 'MISSILE_FACTORY')
-                }
+                onBuyMissileFactory={(id) => {
+                  const res = controllerRef.current?.buyBuilding(
+                    id,
+                    'MISSILE_FACTORY'
+                  );
+                  if (
+                    res?.ok &&
+                    tutorialActive &&
+                    TUTORIAL_STEPS[tutorialStep]?.id === 'missiles'
+                  ) {
+                    handleAdvanceTutorial();
+                  }
+                }}
                 onBuyMissileLauncher={(id) =>
                   controllerRef.current?.buyBuilding(id, 'MISSILE_LAUNCHER')
                 }
@@ -648,8 +791,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Pause Modal */}
-      {hud?.mode === 'PAUSED' && (
+      {/* Pause Modal (suppressed while tutorial overlay is active) */}
+      {hud?.mode === 'PAUSED' && !tutorialActive && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#050814]/75 p-4">
           <div className="w-full max-w-sm rounded-xl bg-[#0F172A] border border-slate-700/70 p-6 text-center space-y-4">
             <h2 className="font-display text-2xl font-bold text-white">
@@ -665,7 +808,7 @@ export default function App() {
             <div className="flex flex-col gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => controllerRef.current?.togglePause()}
+                onClick={handleTogglePause}
                 className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm cursor-pointer"
               >
                 {tr.resume}
@@ -679,7 +822,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => controllerRef.current?.returnToTitle(config)}
+                onClick={handleReturnToTitle}
                 className="w-full py-2.5 rounded-lg text-slate-400 hover:text-white text-sm cursor-pointer"
               >
                 {tr.mainMenu}
@@ -687,6 +830,19 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Interactive Tutorial Overlay */}
+      {tutorialActive && hud && hud.mode !== 'TITLE_MENU' && (
+        <TutorialOverlay
+          stepIndex={tutorialStep}
+          language={activeLanguage}
+          isMobile={isMobile}
+          onPrev={() => handleAdvanceTutorial(Math.max(0, tutorialStep - 1))}
+          onNext={() => handleAdvanceTutorial(tutorialStep + 1)}
+          onSkip={handleSkipOrFinishTutorial}
+          onFinish={handleSkipOrFinishTutorial}
+        />
       )}
 
       {/* Victory / Game Over Modal */}
