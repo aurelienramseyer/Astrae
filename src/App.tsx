@@ -1011,6 +1011,15 @@ export default function App() {
                         : 'Enregistrement...'}
                     </span>
                   )}
+                  {scoreSaveStatus === 'error' && (
+                    <span className="text-rose-400 font-semibold">
+                      {activeLanguage === 'en'
+                        ? 'Failed to save score'
+                        : activeLanguage === 'de'
+                        ? 'Score konnte nicht gespeichert werden'
+                        : "Échec de l'enregistrement du score"}
+                    </span>
+                  )}
                 </div>
               )}
             </div>

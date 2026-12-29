@@ -149,8 +149,8 @@ service cloud.firestore {
     match /highscores/{scoreId} {
       allow get: if isSignedIn() && isValidId(scoreId);
       allow list: if isSignedIn() &&
-        existing().durationSeconds is number &&
-        existing().durationSeconds > 0;
+        existing().durationSeconds > 0 &&
+        request.query.limit <= 200;
       allow create: if isSignedIn() &&
         isValidId(scoreId) &&
         isValidHighscore(incoming()) &&

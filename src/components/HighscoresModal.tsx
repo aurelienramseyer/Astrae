@@ -100,8 +100,17 @@ export const HighscoresModal: React.FC<HighscoresModalProps> = ({
     try {
       const data = await fetchHighscores(100);
       setEntries(data);
-    } catch {
-      setError(t.error);
+    } catch (err) {
+      let detail = '';
+      if (err instanceof Error && err.message) {
+        try {
+          const parsed = JSON.parse(err.message) as { error?: string };
+          if (parsed?.error) detail = parsed.error;
+        } catch {
+          detail = err.message;
+        }
+      }
+      setError(detail ? `${t.error} (${detail})` : t.error);
     } finally {
       setLoading(false);
     }
